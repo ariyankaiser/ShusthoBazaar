@@ -205,7 +205,9 @@ export function getSellerDashboard(sellerId: number | null) {
            SUM(CASE WHEN o.status IN ${CLOSED_STATUSES} THEN 1 ELSE 0 END) AS rejected_orders,
            COALESCE(SUM(CASE WHEN pay.status = 'success' THEN o.total_amt ELSE 0 END), 0) AS earned,
            COALESCE(SUM(CASE WHEN pay.status IS NOT 'success' AND o.status NOT IN ${CLOSED_STATUSES}
-                             THEN o.total_amt ELSE 0 END), 0) AS pending_earnings
+                             THEN o.total_amt ELSE 0 END), 0) AS pending_earnings,
+           COALESCE(SUM(CASE WHEN o.status NOT IN ${CLOSED_STATUSES} THEN o.discount_amt ELSE 0 END), 0) AS coupon_savings,
+           COALESCE(SUM(CASE WHEN o.status NOT IN ${CLOSED_STATUSES} THEN o.bundle_discount_amt ELSE 0 END), 0) AS bundle_savings
     FROM orders o LEFT JOIN payments pay ON pay.order_id = o.id
     WHERE ${scope}
   `).get(...parameters);
@@ -267,6 +269,8 @@ export function getSellerDashboard(sellerId: number | null) {
       awaitingPrescription,
       earnings: orderStats.earned / 100,
       pendingEarnings: orderStats.pending_earnings / 100,
+      couponSavings: (orderStats.coupon_savings || 0) / 100,
+      bundleSavings: (orderStats.bundle_savings || 0) / 100,
       totalProducts: productStats.total_products,
       activeProducts: productStats.active_products || 0,
       lowStockProducts: productStats.low_stock || 0,

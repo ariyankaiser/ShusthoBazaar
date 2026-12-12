@@ -12,6 +12,7 @@ import { PrescriptionsController } from './controllers/prescriptions.controller.
 import { AnalyticsController } from './controllers/analytics.controller.js';
 import { AdminController } from './controllers/admin.controller.js';
 import { AuthGuard, RolesGuard } from './security/auth.guards.js';
+import { MarketingController } from './controllers/marketing.controller.js';
 
 @Module({
   controllers: [
@@ -26,6 +27,7 @@ import { AuthGuard, RolesGuard } from './security/auth.guards.js';
     PrescriptionsController,
     AnalyticsController,
     AdminController,
+    MarketingController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

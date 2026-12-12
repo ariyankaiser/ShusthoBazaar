@@ -24,7 +24,7 @@ export default function OrderHistory() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10">
+    <main className="mx-auto max-w-5xl px-4 py-10 min-h-[70vh]">
       <div className="mb-7">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">Your account</p>
         <h1 className="mt-1 text-3xl font-bold text-slate-900">My orders</h1>
@@ -32,7 +32,22 @@ export default function OrderHistory() {
       </div>
 
       {loading ? (
-        <p role="status" className="rounded-2xl bg-white p-8 text-center text-sm text-slate-600">Loading orders…</p>
+        <div role="status" aria-label="Loading orders" className="space-y-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-36 rounded bg-slate-200 animate-pulse" />
+                <div className="h-6 w-20 rounded-full bg-slate-100 animate-pulse" />
+              </div>
+              <div className="h-3.5 w-48 rounded bg-slate-100 animate-pulse" />
+              <div className="h-4 w-2/3 rounded bg-slate-100 animate-pulse" />
+              <div className="pt-3 border-t border-slate-100 flex gap-3">
+                <div className="h-9 w-32 rounded-xl bg-slate-200 animate-pulse" />
+                <div className="h-9 w-28 rounded-xl bg-slate-100 animate-pulse" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : error ? (
         <p role="alert" className="rounded-2xl bg-rose-50 p-5 text-sm text-rose-700">{error}</p>
       ) : orders.length === 0 ? (

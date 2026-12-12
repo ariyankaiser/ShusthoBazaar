@@ -3,7 +3,21 @@ import { CartContext } from './cartState';
 import { useAuth } from './authState';
 import { api } from '../services/api';
 
-const EMPTY_CART = { items: [], subtotal: 0, totalItems: 0, shippingFee: 0, discount: 0, total: 0, couponCode: null };
+const EMPTY_CART = {
+  items: [],
+  bundles: [],
+  bundleSavings: 0,
+  subtotal: 0,
+  totalItems: 0,
+  shippingFee: 0,
+  discount: 0,
+  loyaltyBalance: 0,
+  maxRedeemablePoints: 0,
+  pointsRedeemed: 0,
+  pointsDiscount: 0,
+  total: 0,
+  couponCode: null,
+};
 
 export function CartProvider({ children }) {
   const { user } = useAuth();
@@ -12,9 +26,7 @@ export function CartProvider({ children }) {
   const [error, setError] = useState('');
 
   const refreshCart = useCallback(async () => {
-    if (user?.role !== 'customer') {
-      return;
-    }
+    if (user?.role !== 'customer') return;
     setLoading(true);
     try {
       setSavedCart(await api.cart.get());
@@ -60,6 +72,23 @@ export function CartProvider({ children }) {
     setSavedCart(await api.cart.update(id, { quantity }));
   }, [removeFromCart]);
 
+  const addBundleToCart = useCallback(async (bundleId, quantity = 1) => {
+    setSavedCart(await api.cart.addBundle({ bundleId, quantity }));
+    return true;
+  }, []);
+
+  const removeBundleFromCart = useCallback(async (bundleId) => {
+    setSavedCart(await api.cart.removeBundle(bundleId));
+  }, []);
+
+  const updateBundleQuantity = useCallback(async (bundleId, quantity) => {
+    if (quantity <= 0) {
+      await removeBundleFromCart(bundleId);
+      return;
+    }
+    setSavedCart(await api.cart.updateBundle(bundleId, { quantity }));
+  }, [removeBundleFromCart]);
+
   const applyCoupon = useCallback(async (code) => {
     setSavedCart(await api.cart.applyCoupon({ code }));
   }, []);
@@ -68,18 +97,33 @@ export function CartProvider({ children }) {
     setSavedCart(await api.cart.removeCoupon());
   }, []);
 
+  const redeemLoyaltyPoints = useCallback(async (points) => {
+    const res = await api.marketing.redeemPoints(points);
+    if (res && Array.isArray(res.items)) {
+      setSavedCart(res);
+    } else {
+      setSavedCart(await api.cart.get());
+    }
+  }, []);
+
   const clearCart = useCallback(async () => {
     if (user?.role === 'customer') setSavedCart(await api.cart.clear());
   }, [user?.role]);
 
   const cart = user?.role === 'customer' ? savedCart : EMPTY_CART;
   const value = useMemo(() => ({
-    cartItems: cart.items,
+    cartItems: cart.items || [],
+    cartBundles: cart.bundles || [],
+    bundleSavings: cart.bundleSavings || 0,
     addToCart,
     removeFromCart,
     updateQuantity,
+    addBundleToCart,
+    removeBundleFromCart,
+    updateBundleQuantity,
     applyCoupon,
     removeCoupon,
+    redeemLoyaltyPoints,
     clearCart,
     refreshCart,
     loading,
@@ -87,10 +131,29 @@ export function CartProvider({ children }) {
     subtotal: cart.subtotal,
     discount: cart.discount,
     couponCode: cart.couponCode,
+    loyaltyBalance: cart.loyaltyBalance ?? 0,
+    maxRedeemablePoints: cart.maxRedeemablePoints ?? 0,
+    pointsRedeemed: cart.pointsRedeemed ?? 0,
+    pointsDiscount: cart.pointsDiscount ?? 0,
     shippingFee: cart.shippingFee,
     total: cart.total,
     totalItems: cart.totalItems,
-  }), [cart, addToCart, removeFromCart, updateQuantity, applyCoupon, removeCoupon, clearCart, refreshCart, loading, error]);
+  }), [
+    cart,
+    addToCart,
+    removeFromCart,
+    updateQuantity,
+    addBundleToCart,
+    removeBundleFromCart,
+    updateBundleQuantity,
+    applyCoupon,
+    removeCoupon,
+    redeemLoyaltyPoints,
+    clearCart,
+    refreshCart,
+    loading,
+    error,
+  ]);
 
   return (
     <CartContext.Provider value={value}>{children}</CartContext.Provider>

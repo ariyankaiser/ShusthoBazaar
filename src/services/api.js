@@ -59,12 +59,15 @@ export const api = {
   },
   cart: {
     get: () => request('/cart'),
-    clear: () => request('/cart', { method: 'DELETE' }),
     add: (body) => request('/cart/items', json('POST', body)),
     update: (productId, body) => request(`/cart/items/${encodeURIComponent(productId)}`, json('PATCH', body)),
     remove: (productId) => request(`/cart/items/${encodeURIComponent(productId)}`, { method: 'DELETE' }),
+    addBundle: (body) => request('/cart/bundles', json('POST', body)),
+    updateBundle: (bundleId, body) => request(`/cart/bundles/${encodeURIComponent(bundleId)}`, json('PATCH', body)),
+    removeBundle: (bundleId) => request(`/cart/bundles/${encodeURIComponent(bundleId)}`, { method: 'DELETE' }),
     applyCoupon: (body) => request('/cart/coupon', json('POST', body)),
     removeCoupon: () => request('/cart/coupon', { method: 'DELETE' }),
+    clear: () => request('/cart', { method: 'DELETE' }),
   },
   addresses: {
     list: () => request('/addresses'),
@@ -102,5 +105,32 @@ export const api = {
     },
     reviews: (params) => request(withQuery('/prescriptions/reviews', params)),
     review: (orderId, body) => request(`/prescriptions/reviews/${encodeURIComponent(orderId)}`, json('PATCH', body)),
+  },
+  marketing: {
+    // Feature 16: Targeted Promos & Bundles
+    listPromos: () => request('/marketing/promos'),
+    createPromo: (body) => request('/marketing/promos', json('POST', body)),
+    updatePromo: (id, body) => request(`/marketing/promos/${encodeURIComponent(id)}`, json('PATCH', body)),
+    deletePromo: (id) => request(`/marketing/promos/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    togglePromoStatus: (id, isActive) =>
+      request(`/marketing/promos/${encodeURIComponent(id)}/status`, json('PATCH', { isActive })),
+    listBundles: () => request('/marketing/bundles'),
+    listManagedBundles: () => request('/marketing/bundles/manage'),
+    createBundle: (body) => request('/marketing/bundles', json('POST', body)),
+    updateBundle: (id, body) => request(`/marketing/bundles/${encodeURIComponent(id)}`, json('PATCH', body)),
+    deleteBundle: (id) => request(`/marketing/bundles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+    // Feature 17: Abandoned-Cart & Refill Reminders
+    getReminders: () => request('/marketing/reminders'),
+    scheduleRefill: (body) => request('/marketing/reminders/refills', json('POST', body)),
+    updateRefill: (id, body) =>
+      request(`/marketing/reminders/refills/${encodeURIComponent(id)}`, json('PATCH', body)),
+    dispatchReminders: (hours = 2) =>
+      request(withQuery('/marketing/reminders/dispatch', { hours }), json('POST', {})),
+
+    // Feature 18: Loyalty Points & Referral Program
+    getLoyalty: () => request('/marketing/loyalty'),
+    claimReferral: (code) => request('/marketing/loyalty/referral/claim', json('POST', { code })),
+    redeemPoints: (points) => request('/marketing/loyalty/redeem', json('POST', { points })),
   },
 };

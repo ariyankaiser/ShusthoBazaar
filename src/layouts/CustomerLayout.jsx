@@ -142,6 +142,24 @@ export default function CustomerLayout() {
                 Product Catalog
               </NavLink>
               <NavLink
+                to="/bundles"
+                className={({ isActive }) =>
+                  `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                }
+              >
+                Bundles
+              </NavLink>
+              {user && (
+                <NavLink
+                  to="/rewards"
+                  className={({ isActive }) =>
+                    `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                  }
+                >
+                  Rewards
+                </NavLink>
+              )}
+              <NavLink
                 to="/cart"
                 className={({ isActive }) =>
                   `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
@@ -224,18 +242,26 @@ export default function CustomerLayout() {
                 </li>
                 <li>
                   <Link
-                    to="/cart"
+                    to="/bundles"
                     className="hover:text-teal-700 transition-colors"
                   >
-                    Shopping Cart & Refills
+                    Care & Wellness Bundles
                   </Link>
                 </li>
                 <li>
                   <Link
-                    to="/checkout"
+                    to="/rewards"
                     className="hover:text-teal-700 transition-colors"
                   >
-                    Secure Checkout Flow
+                    Loyalty Rewards & Promos
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/cart"
+                    className="hover:text-teal-700 transition-colors"
+                  >
+                    Shopping Cart & Refills
                   </Link>
                 </li>
                 <li>

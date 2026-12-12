@@ -6,6 +6,7 @@ import SellerLayout from '../layouts/SellerLayout';
 import Home from '../pages/customer/Home';
 import ProductCatalog from '../pages/customer/ProductCatalog';
 import ProductDetails from '../pages/customer/ProductDetails';
+import Bundles from '../pages/customer/Bundles';
 import Cart from '../pages/customer/Cart';
 import Checkout from '../pages/customer/Checkout';
 import OrderTracking from '../pages/customer/OrderTracking';
@@ -23,6 +24,8 @@ import ProtectedRoute from './ProtectedRoute';
 
 import AnalyticsReports from '../pages/admin/AnalyticsReports';
 import AdminControlPanel from '../pages/admin/AdminControlPanel';
+import RewardsAndDeals from '../pages/customer/RewardsAndDeals';
+import MarketingPromos from '../pages/seller/MarketingPromos';
 
 export default function AppRoutes() {
   return (
@@ -36,11 +39,13 @@ export default function AppRoutes() {
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<ProductCatalog />} />
           <Route path="/products/:id" element={<ProductDetails />} />
+          <Route path="/bundles" element={<Bundles />} />
           <Route path="/cart" element={<ProtectedRoute allowedRoles={['customer']}><Cart /></ProtectedRoute>} />
           <Route path="/checkout" element={<ProtectedRoute allowedRoles={['customer']}><Checkout /></ProtectedRoute>} />
           <Route path="/orders" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><OrderHistory /></ProtectedRoute>} />
           <Route path="/orders/:id" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><OrderTracking /></ProtectedRoute>} />
           <Route path="/orders/:id/invoice" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><Invoice /></ProtectedRoute>} />
+          <Route path="/rewards" element={<ProtectedRoute allowedRoles={['customer']}><RewardsAndDeals /></ProtectedRoute>} />
           <Route path="/payment" element={<ProtectedRoute allowedRoles={['customer']}><PaymentSandbox /></ProtectedRoute>} />
         </Route>
 
@@ -49,6 +54,7 @@ export default function AppRoutes() {
           <Route path="/seller/products" element={<ProductManagement />} />
           <Route path="/seller/orders" element={<OrderManagement />} />
           <Route path="/seller/prescriptions" element={<PrescriptionVerification />} />
+          <Route path="/seller/promotions" element={<MarketingPromos />} />
         </Route>
       </Routes>
     </BrowserRouter>
