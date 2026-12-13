@@ -28,6 +28,16 @@ export const demoAccounts = [
     storeName: 'Tamanna Pharmacy Mirpur',
   },
   {
+    id: 'demo-doctor',
+    name: 'Dr. Farhana Rahman',
+    email: 'dr.farhana@shusthobazaar.demo',
+    password: 'Doctor123!',
+    role: 'doctor',
+    label: 'Doctor · Dr. Farhana (BMDC)',
+    sellerId: null,
+    storeName: null,
+  },
+  {
     id: 'demo-admin',
     name: 'ShusthoBazaar Admin',
     email: 'admin@shusthobazaar.demo',

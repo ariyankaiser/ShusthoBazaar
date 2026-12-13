@@ -10,6 +10,15 @@ import { shortDate } from '../../utils/format';
 
 const CHECKOUT_KEY = 'shusthobazaar_checkout_draft';
 
+const DHAKA_AREAS = [
+  { label: 'Dhanmondi', latitude: 23.7461, longitude: 90.3742 },
+  { label: 'Mirpur 10', latitude: 23.8069, longitude: 90.3687 },
+  { label: 'Banani', latitude: 23.7937, longitude: 90.4066 },
+  { label: 'Gulshan 2', latitude: 23.7925, longitude: 90.4078 },
+  { label: 'Uttara', latitude: 23.8759, longitude: 90.3795 },
+  { label: 'Savar (Outer Metro)', latitude: 23.8583, longitude: 90.2667 },
+];
+
 function getCheckoutDraft() {
   try {
     return JSON.parse(window.sessionStorage.getItem(CHECKOUT_KEY) || '{}');
@@ -24,7 +33,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { addresses, addAddress, error: addressError } = useAddresses();
-  const { cartItems, subtotal, discount, shippingFee, total, clearCart } = useCart();
+  const { cartItems, subtotal, discount, shippingFee, deliveryBreakdown, distanceBased, total, clearCart, refreshCart } = useCart();
   const [draft] = useState(getCheckoutDraft);
   const rxItems = cartItems.filter((item) => item.requiresPrescription);
   const needsPrescription = rxItems.length > 0;
@@ -33,6 +42,7 @@ export default function Checkout() {
   const stepName = steps[Math.min(currentStep, steps.length - 1)];
   const [prescriptions, setPrescriptions] = useState([]);
   const [selectedPrescriptionId, setSelectedPrescriptionId] = useState(draft.selectedPrescriptionId || '');
+  const [digitalPrescriptionId, setDigitalPrescriptionId] = useState(draft.digitalPrescriptionId || '');
   const [selectedAddressId, setSelectedAddressId] = useState(draft.selectedAddressId || addresses[0]?.id || '');
   const [paymentMethod, setPaymentMethod] = useState(draft.paymentMethod === 'mock' || draft.paymentMethod === 'sandbox' ? 'mock' : 'cod');
   const [showAddressForm, setShowAddressForm] = useState(false);
@@ -42,8 +52,11 @@ export default function Checkout() {
     recipient: user?.name || '',
     phone: '',
     street: '',
+    area: 'Dhanmondi',
     city: 'Dhaka',
     postalCode: '',
+    latitude: 23.7461,
+    longitude: 90.3742,
   });
   const [error, setError] = useState('');
 
@@ -52,13 +65,20 @@ export default function Checkout() {
   const selectedPrescription = prescriptions.find((entry) => entry.id === selectedPrescriptionId);
 
   useEffect(() => {
+    if (selectedAddress?.id) {
+      refreshCart(selectedAddress.id).catch(() => {});
+    }
+  }, [selectedAddress?.id, refreshCart]);
+
+  useEffect(() => {
     window.sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify({
       currentStepName: stepName,
       selectedAddressId,
       paymentMethod,
       selectedPrescriptionId,
+      digitalPrescriptionId,
     }));
-  }, [stepName, selectedAddressId, paymentMethod, selectedPrescriptionId]);
+  }, [stepName, selectedAddressId, paymentMethod, selectedPrescriptionId, digitalPrescriptionId]);
 
   useEffect(() => {
     if (!needsPrescription) return undefined;
@@ -82,7 +102,7 @@ export default function Checkout() {
       return;
     }
 
-    if (needsPrescription && !selectedPrescription) {
+    if (needsPrescription && !selectedPrescription && !digitalPrescriptionId) {
       setError('Upload or choose a prescription for the prescription-only medicines.');
       setCurrentStep(steps.indexOf('Prescription'));
       return;
@@ -93,7 +113,11 @@ export default function Checkout() {
       const result = await api.checkout.place({
         addressId: selectedAddress.id,
         paymentMethod,
-        ...(needsPrescription ? { prescriptionId: selectedPrescription.id } : {}),
+        ...(needsPrescription && selectedPrescription
+          ? { prescriptionId: selectedPrescription.id }
+          : needsPrescription && digitalPrescriptionId
+            ? { digitalPrescriptionId }
+            : {}),
       });
       window.sessionStorage.removeItem(CHECKOUT_KEY);
       await clearCart();
@@ -114,7 +138,17 @@ export default function Checkout() {
     try {
       const savedAddress = await addAddress(addressDraft);
       setSelectedAddressId(savedAddress.id);
-      setAddressDraft({ label: 'Home', recipient: user?.name || '', phone: '', street: '', city: 'Dhaka', postalCode: '' });
+      setAddressDraft({
+        label: 'Home',
+        recipient: user?.name || '',
+        phone: '',
+        street: '',
+        area: 'Dhanmondi',
+        city: 'Dhaka',
+        postalCode: '',
+        latitude: 23.7461,
+        longitude: 90.3742,
+      });
       setShowAddressForm(false);
       setError('');
     } catch (requestError) {
@@ -128,7 +162,7 @@ export default function Checkout() {
       setError('Select a delivery address or add a new one.');
       return;
     }
-    if (stepName === 'Prescription' && !selectedPrescription) {
+    if (stepName === 'Prescription' && !selectedPrescription && !digitalPrescriptionId) {
       setError('Upload a prescription, or choose one you uploaded before, to continue.');
       return;
     }
@@ -221,6 +255,25 @@ export default function Checkout() {
                           <input required value={addressDraft[field]} onChange={(event) => setAddressDraft((current) => ({ ...current, [field]: event.target.value }))} placeholder={placeholder} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-600" />
                         </label>
                       ))}
+                      <label className="sm:col-span-2">
+                        <span className="mb-1 block text-xs font-semibold text-slate-600">Neighborhood / Zone (determines distance-based delivery fee)</span>
+                        <select
+                          value={addressDraft.area}
+                          onChange={(event) => {
+                            const area = DHAKA_AREAS.find((a) => a.label === event.target.value);
+                            setAddressDraft((current) => ({
+                              ...current,
+                              area: event.target.value,
+                              ...(area ? { latitude: area.latitude, longitude: area.longitude } : {}),
+                            }));
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-600"
+                        >
+                          {DHAKA_AREAS.map((area) => (
+                            <option key={area.label} value={area.label}>{area.label}</option>
+                          ))}
+                        </select>
+                      </label>
                     </div>
                     <button type="submit" className="mt-4 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white">Save address</button>
                   </form>
@@ -235,6 +288,15 @@ export default function Checkout() {
                   {rxItems.map((item) => item.name).join(', ')} {rxItems.length === 1 ? 'is' : 'are'} prescription-only.
                   Each pharmacy checks the prescription before it confirms your order.
                 </p>
+                {digitalPrescriptionId && (
+                  <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                    <div>
+                      <p className="font-bold">Doctor Digital Prescription Attached: {digitalPrescriptionId}</p>
+                      <p className="mt-0.5 text-xs">Verified teleconsultation prescription — you may proceed directly or upload a paper copy below.</p>
+                    </div>
+                    <button type="button" onClick={() => setDigitalPrescriptionId('')} className="text-xs font-semibold underline">Remove</button>
+                  </div>
+                )}
                 <div className="mt-4">
                   <PrescriptionUploader onUploaded={handleUploaded} />
                 </div>
@@ -341,7 +403,20 @@ export default function Checkout() {
           <h2 className="text-lg font-bold text-slate-900">Order summary</h2>
           <div className="mt-5 space-y-3 text-sm text-slate-600">
             <div className="flex justify-between"><span>Subtotal ({cartItems.reduce((sum, item) => sum + item.quantity, 0)} items)</span><span className="font-semibold text-slate-900">৳{subtotal}</span></div>
-            <div className="flex justify-between"><span>Express delivery</span><span className="font-semibold text-slate-900">৳{shippingFee}</span></div>
+            <div className="flex justify-between">
+              <span>{distanceBased ? 'Distance-based delivery' : 'Estimated delivery'}</span>
+              <span className="font-semibold text-slate-900">৳{shippingFee}</span>
+            </div>
+            {deliveryBreakdown.length > 0 && (
+              <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                {deliveryBreakdown.map((entry) => (
+                  <div key={entry.sellerId} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{entry.sellerName} ({entry.distanceKm} km)</span>
+                    <span className="font-semibold text-slate-800">৳{entry.fee}</span>
+                  </div>
+                ))}
+              </div>
+            )}
             {discount > 0 && <div className="flex justify-between text-emerald-700"><span>Coupon discount</span><span className="font-semibold">−৳{discount}</span></div>}
             <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-bold text-slate-900"><span>Total</span><span className="text-teal-700">৳{total}</span></div>
           </div>

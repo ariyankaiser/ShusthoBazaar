@@ -3,7 +3,17 @@ import { CartContext } from './cartState';
 import { useAuth } from './authState';
 import { api } from '../services/api';
 
-const EMPTY_CART = { items: [], subtotal: 0, totalItems: 0, shippingFee: 0, discount: 0, total: 0, couponCode: null };
+const EMPTY_CART = {
+  items: [],
+  subtotal: 0,
+  totalItems: 0,
+  shippingFee: 0,
+  deliveryBreakdown: [],
+  distanceBased: false,
+  discount: 0,
+  total: 0,
+  couponCode: null,
+};
 
 export function CartProvider({ children }) {
   const { user } = useAuth();
@@ -11,13 +21,13 @@ export function CartProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const refreshCart = useCallback(async () => {
+  const refreshCart = useCallback(async (addressId) => {
     if (user?.role !== 'customer') {
       return;
     }
     setLoading(true);
     try {
-      setSavedCart(await api.cart.get());
+      setSavedCart(await api.cart.get(addressId));
       setError('');
     } catch (requestError) {
       setError(requestError.message);
@@ -88,6 +98,8 @@ export function CartProvider({ children }) {
     discount: cart.discount,
     couponCode: cart.couponCode,
     shippingFee: cart.shippingFee,
+    deliveryBreakdown: cart.deliveryBreakdown || [],
+    distanceBased: Boolean(cart.distanceBased),
     total: cart.total,
     totalItems: cart.totalItems,
   }), [cart, addToCart, removeFromCart, updateQuantity, applyCoupon, removeCoupon, clearCart, refreshCart, loading, error]);

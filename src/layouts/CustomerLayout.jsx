@@ -142,6 +142,22 @@ export default function CustomerLayout() {
                 Product Catalog
               </NavLink>
               <NavLink
+                to="/doctors"
+                className={({ isActive }) =>
+                  `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                }
+              >
+                Doctors
+              </NavLink>
+              <NavLink
+                to="/campaigns"
+                className={({ isActive }) =>
+                  `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                }
+              >
+                Campaigns
+              </NavLink>
+              <NavLink
                 to="/cart"
                 className={({ isActive }) =>
                   `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
@@ -165,6 +181,31 @@ export default function CustomerLayout() {
                   }
                 >
                   My Orders
+                </NavLink>
+              )}
+              {user?.role === 'customer' && (
+                <>
+                  <NavLink
+                    to="/appointments"
+                    className={({ isActive }) =>
+                      `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                    }
+                  >
+                    Appointments
+                  </NavLink>
+                  <NavLink
+                    to="/prescriptions"
+                    className={({ isActive }) =>
+                      `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                    }
+                  >
+                    Rx &amp; Reminders
+                  </NavLink>
+                </>
+              )}
+              {user?.role === 'doctor' && (
+                <NavLink to="/doctor/dashboard" className="ml-auto whitespace-nowrap rounded-lg bg-teal-700 px-3.5 py-1.5 font-medium text-white hover:bg-teal-800">
+                  Doctor Portal →
                 </NavLink>
               )}
               {user?.role === 'seller' && (
