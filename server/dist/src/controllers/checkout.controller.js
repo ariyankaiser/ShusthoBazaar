@@ -19,6 +19,7 @@ const checkoutSchema = z.object({
     addressId: z.string().regex(/^addr-\d+$/i),
     paymentMethod: z.enum(['cod', 'mock']),
     prescriptionId: z.string().regex(/^RX-\d+$/i).optional(),
+    digitalPrescriptionId: z.string().regex(/^DRX-\d+$/i).optional(),
 });
 let CheckoutController = class CheckoutController {
     create(request, body) {

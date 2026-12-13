@@ -14,10 +14,16 @@ import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { Roles } from '../security/auth.guards.js';
 import { parseInput } from '../common/validation.js';
+import { parseCampaignId } from '../utils/ids.js';
 import { createCouponAdmin, listAllDoctorsAdmin, listAllSellersAdmin, listAllUsers, listComplaintsAdmin, listCouponsAdmin, listReviewsAdmin, resolveComplaintAdmin, setUserActiveStatus, toggleCouponAdmin, toggleReviewVisibilityAdmin, verifyDoctorAccount, verifySellerAccount, } from '../services/admin.service.js';
+import { listAllCampaignsAdmin, verifyCampaignAdmin } from '../services/campaigns.js';
 const verifySchema = z.object({
     status: z.enum(['approved', 'rejected']),
     reason: z.string().trim().max(500).optional(),
+});
+const verifyCampaignSchema = z.object({
+    status: z.enum(['approved', 'rejected']),
+    remarks: z.string().trim().max(1000).optional(),
 });
 const couponSchema = z.object({
     code: z.string().trim().min(3).max(30),
@@ -44,9 +50,16 @@ let AdminController = class AdminController {
     doctors() {
         return { doctors: listAllDoctorsAdmin() };
     }
-    verifyDoctor(id, body) {
+    verifyDoctor(req, id, body) {
         const input = parseInput(verifySchema, body);
-        return verifyDoctorAccount(Number(id), input.status, input.reason);
+        return verifyDoctorAccount(Number(id), input.status, input.reason, req.auth.id);
+    }
+    campaigns() {
+        return { campaigns: listAllCampaignsAdmin() };
+    }
+    verifyCampaign(req, id, body) {
+        const input = parseInput(verifyCampaignSchema, body);
+        return { campaign: verifyCampaignAdmin(parseCampaignId(id), req.auth.id, input.status, input.remarks) };
     }
     coupons() {
         return { coupons: listCouponsAdmin() };
@@ -108,12 +121,28 @@ __decorate([
 ], AdminController.prototype, "doctors", null);
 __decorate([
     Patch('doctors/:id/verify'),
-    __param(0, Param('id')),
-    __param(1, Body()),
+    __param(0, Req()),
+    __param(1, Param('id')),
+    __param(2, Body()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:paramtypes", [Object, String, Object]),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "verifyDoctor", null);
+__decorate([
+    Get('campaigns'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "campaigns", null);
+__decorate([
+    Patch('campaigns/:id/verify'),
+    __param(0, Req()),
+    __param(1, Param('id')),
+    __param(2, Body()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "verifyCampaign", null);
 __decorate([
     Get('coupons'),
     __metadata("design:type", Function),

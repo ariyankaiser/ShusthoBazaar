@@ -22,10 +22,12 @@ export const Public = () => SetMetadata(PUBLIC_ROUTE, true);
 export const Roles = (...roles) => SetMetadata(REQUIRED_ROLES, roles);
 const userQuery = db.prepare(`
   SELECT u.id, u.full_name, u.email, u.phone, r.name AS role,
-         s.id AS seller_id, s.pharmacy_name
+         s.id AS seller_id, s.pharmacy_name,
+         d.id AS doctor_id, d.status AS doctor_status
   FROM users u
   JOIN roles r ON r.id = u.role_id
   LEFT JOIN sellers s ON s.user_id = u.id
+  LEFT JOIN doctors d ON d.user_id = u.id
   WHERE u.id = ? AND u.is_active = 1
 `);
 function readCookie(request, name) {
@@ -40,6 +42,8 @@ export function publicUser(row) {
         'customer@shusthobazaar.demo': 'demo-customer',
         'seller@shusthobazaar.demo': 'demo-seller',
         'seller2@shusthobazaar.demo': 'demo-seller-2',
+        'dr.farhana@shusthobazaar.demo': 'demo-doctor',
+        'dr.tanvir@shusthobazaar.demo': 'demo-doctor-pending',
         'admin@shusthobazaar.demo': 'demo-admin',
     };
     return {
@@ -49,6 +53,12 @@ export function publicUser(row) {
         role: row.role,
         sellerId: row.seller_id ? `s${String(row.seller_id).padStart(3, '0')}` : null,
         storeName: row.pharmacy_name || null,
+        ...(row.role === 'doctor'
+            ? {
+                doctorId: row.doctor_id ? `d${String(row.doctor_id).padStart(3, '0')}` : null,
+                doctorStatus: row.doctor_status || null,
+            }
+            : {}),
     };
 }
 export function issueAuthCookie(response, userId) {
@@ -104,6 +114,7 @@ let AuthGuard = class AuthGuard {
             id: row.id,
             role: row.role,
             sellerId: row.seller_id,
+            doctorId: row.doctor_id ?? null,
             user: publicUser(row),
         };
         return true;

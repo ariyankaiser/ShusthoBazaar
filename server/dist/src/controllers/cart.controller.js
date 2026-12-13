@@ -10,7 +10,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { addCartItem, applyCartCoupon, clearCartItems, getCart, removeCartCoupon, removeCartItem, updateCartItem, } from '../services/cart.js';
 import { parseProductId } from '../utils/ids.js';
@@ -23,8 +23,8 @@ const addItemSchema = z.object({
 const quantitySchema = z.object({ quantity: z.coerce.number().int().min(1).max(1000) });
 const couponSchema = z.object({ code: z.string().trim().min(1).max(30) });
 let CartController = class CartController {
-    get(request) {
-        return getCart(request.auth.id);
+    get(request, addressId) {
+        return getCart(request.auth.id, addressId);
     }
     clear(request) {
         clearCartItems(request.auth.id);
@@ -57,8 +57,9 @@ let CartController = class CartController {
 __decorate([
     Get(),
     __param(0, Req()),
+    __param(1, Query('addressId')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], CartController.prototype, "get", null);
 __decorate([

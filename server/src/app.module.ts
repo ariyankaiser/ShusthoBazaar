@@ -11,6 +11,11 @@ import { SellerController } from './controllers/seller.controller.js';
 import { PrescriptionsController } from './controllers/prescriptions.controller.js';
 import { AnalyticsController } from './controllers/analytics.controller.js';
 import { AdminController } from './controllers/admin.controller.js';
+import { DoctorsController } from './controllers/doctors.controller.js';
+import { AppointmentsController } from './controllers/appointments.controller.js';
+import { DigitalPrescriptionsController } from './controllers/digitalPrescriptions.controller.js';
+import { RemindersController } from './controllers/reminders.controller.js';
+import { CampaignsController } from './controllers/campaigns.controller.js';
 import { AuthGuard, RolesGuard } from './security/auth.guards.js';
 
 @Module({
@@ -26,6 +31,11 @@ import { AuthGuard, RolesGuard } from './security/auth.guards.js';
     PrescriptionsController,
     AnalyticsController,
     AdminController,
+    DoctorsController,
+    AppointmentsController,
+    DigitalPrescriptionsController,
+    RemindersController,
+    CampaignsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },
