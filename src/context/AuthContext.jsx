@@ -39,6 +39,16 @@ export function AuthProvider({ children }) {
         return { success: false, error: requestError.message };
       }
     },
+    async registerDoctor(body) {
+      try {
+        const { user: sessionUser } = await api.auth.registerDoctor(body);
+        setUser(sessionUser);
+        setError('');
+        return { success: true, user: sessionUser };
+      } catch (requestError) {
+        return { success: false, error: requestError.message };
+      }
+    },
     async logout() {
       setUser(null);
       try {

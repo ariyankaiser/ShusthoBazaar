@@ -24,6 +24,16 @@ import ProtectedRoute from './ProtectedRoute';
 import AnalyticsReports from '../pages/admin/AnalyticsReports';
 import AdminControlPanel from '../pages/admin/AdminControlPanel';
 
+import DoctorsDirectory from '../pages/customer/DoctorsDirectory';
+import AppointmentsPage from '../pages/customer/AppointmentsPage';
+import DigitalPrescriptionsPage from '../pages/customer/DigitalPrescriptionsPage';
+import CampaignsPage from '../pages/customer/CampaignsPage';
+import ConsultationRoom from '../pages/shared/ConsultationRoom';
+import DoctorLayout from '../layouts/DoctorLayout';
+import DoctorDashboard from '../pages/doctor/DoctorDashboard';
+import DoctorAvailability from '../pages/doctor/DoctorAvailability';
+import DoctorAppointments from '../pages/doctor/DoctorAppointments';
+
 export default function AppRoutes() {
   return (
     <BrowserRouter>
@@ -36,12 +46,23 @@ export default function AppRoutes() {
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<ProductCatalog />} />
           <Route path="/products/:id" element={<ProductDetails />} />
+          <Route path="/doctors" element={<DoctorsDirectory />} />
+          <Route path="/campaigns" element={<CampaignsPage />} />
+          <Route path="/appointments" element={<ProtectedRoute allowedRoles={['customer']}><AppointmentsPage /></ProtectedRoute>} />
+          <Route path="/prescriptions" element={<ProtectedRoute allowedRoles={['customer']}><DigitalPrescriptionsPage /></ProtectedRoute>} />
+          <Route path="/consultations/:id" element={<ProtectedRoute allowedRoles={['customer', 'doctor', 'admin']}><ConsultationRoom /></ProtectedRoute>} />
           <Route path="/cart" element={<ProtectedRoute allowedRoles={['customer']}><Cart /></ProtectedRoute>} />
           <Route path="/checkout" element={<ProtectedRoute allowedRoles={['customer']}><Checkout /></ProtectedRoute>} />
           <Route path="/orders" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><OrderHistory /></ProtectedRoute>} />
           <Route path="/orders/:id" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><OrderTracking /></ProtectedRoute>} />
           <Route path="/orders/:id/invoice" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><Invoice /></ProtectedRoute>} />
           <Route path="/payment" element={<ProtectedRoute allowedRoles={['customer']}><PaymentSandbox /></ProtectedRoute>} />
+        </Route>
+
+        <Route element={<ProtectedRoute allowedRoles={['doctor']}><DoctorLayout /></ProtectedRoute>}>
+          <Route path="/doctor/dashboard" element={<DoctorDashboard />} />
+          <Route path="/doctor/availability" element={<DoctorAvailability />} />
+          <Route path="/doctor/appointments" element={<DoctorAppointments />} />
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['seller', 'admin']}><SellerLayout /></ProtectedRoute>}>
