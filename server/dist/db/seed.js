@@ -6,6 +6,8 @@ const demoAccounts = [
     { role: 'customer', name: 'Aminul Islam', email: 'customer@shusthobazaar.demo', password: 'Customer123!' },
     { role: 'seller', name: 'Nusrat Jahan', email: 'seller@shusthobazaar.demo', password: 'Seller123!' },
     { role: 'seller', name: 'Tanvir Rahman', email: 'seller2@shusthobazaar.demo', password: 'Seller2123!' },
+    { role: 'doctor', name: 'Dr. Farhana Rahman', email: 'dr.farhana@shusthobazaar.demo', password: 'Doctor123!' },
+    { role: 'doctor', name: 'Dr. Tanvir Ahmed', email: 'dr.tanvir@shusthobazaar.demo', password: 'Doctor123!' },
     { role: 'admin', name: 'ShusthoBazaar Admin', email: 'admin@shusthobazaar.demo', password: 'Admin123!' },
 ];
 // Demo pharmacies. Seller id 2 keeps the original catalogue; products listed in
@@ -74,9 +76,9 @@ const products = [
 ];
 function seed() {
     migrate();
-    if (db.prepare('SELECT COUNT(*) AS count FROM roles').get().count > 0)
+    if (db.prepare('SELECT COUNT(*) AS count FROM users').get().count > 0)
         return;
-    const insertRole = db.prepare('INSERT INTO roles (name) VALUES (?)');
+    const insertRole = db.prepare('INSERT OR IGNORE INTO roles (name) VALUES (?)');
     const insertUser = db.prepare('INSERT INTO users (role_id, full_name, email, password_hash, phone) VALUES (?, ?, ?, ?, ?)');
     const insertSeller = db.prepare(`INSERT INTO sellers (id, user_id, pharmacy_name, drug_license_no, address_line, city, latitude, longitude, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'approved')`);
@@ -89,8 +91,9 @@ function seed() {
      VALUES (?, ?, ?, ?, ?, ?)`);
     const transaction = db.transaction(() => {
         const roleIds = new Map();
-        for (const role of ['customer', 'seller', 'admin']) {
-            roleIds.set(role, Number(insertRole.run(role).lastInsertRowid));
+        for (const role of ['customer', 'seller', 'doctor', 'admin']) {
+            insertRole.run(role);
+            roleIds.set(role, db.prepare('SELECT id FROM roles WHERE name = ?').get(role).id);
         }
         const userIds = new Map();
         for (const account of demoAccounts) {
@@ -115,6 +118,30 @@ function seed() {
         const validTo = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
         insertCoupon.run('WELCOME10', 'percent', 10, 5000, validFrom, validTo);
         insertCoupon.run('SAVE50', 'fixed', 5000, 20000, validFrom, validTo);
+        // Link seeded doctors from 002_admin_analytics.sql to their user accounts & seed availability
+        const farhanaId = userIds.get('dr.farhana@shusthobazaar.demo');
+        const tanvirId = userIds.get('dr.tanvir@shusthobazaar.demo');
+        db.prepare(`
+      UPDATE doctors
+      SET user_id = ?, degree = 'MBBS, FCPS (Medicine)', bio = 'Senior Internal Medicine consultant available for evening and after-hours teleconsultation.'
+      WHERE email = 'dr.farhana@shusthobazaar.demo'
+    `).run(farhanaId);
+        db.prepare(`
+      UPDATE doctors
+      SET user_id = ?, degree = 'MBBS, MD (Cardiology)', bio = 'Cardiology specialist focused on hypertension and preventive cardiac care.'
+      WHERE email = 'dr.tanvir@shusthobazaar.demo'
+    `).run(tanvirId);
+        const farhanaDoc = db.prepare("SELECT id FROM doctors WHERE email = 'dr.farhana@shusthobazaar.demo'").get();
+        if (farhanaDoc) {
+            const insertSlot = db.prepare(`
+        INSERT OR IGNORE INTO doctor_availability (doctor_id, weekday, period, start_time, end_time)
+        VALUES (?, ?, ?, ?, ?)
+      `);
+            for (let day = 0; day <= 6; day += 1) {
+                insertSlot.run(farhanaDoc.id, day, 'morning', '10:00', '12:00');
+                insertSlot.run(farhanaDoc.id, day, 'after_hours', '20:00', '23:00');
+            }
+        }
     });
     transaction();
 }

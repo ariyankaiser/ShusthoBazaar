@@ -1,29 +1,35 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '../../db/index.js';
-import { config } from '../../config/index.js';
 import { AppError } from '../middleware/errors.js';
-import { parseAddressId, parsePrescriptionId } from '../utils/ids.js';
+import { parseAddressId, parseDigitalRxId, parsePrescriptionId } from '../utils/ids.js';
 import { calculateDiscount } from './cart.js';
+import { calculateDistanceDeliveryFee } from './delivery.js';
 import { getOrderView } from './orders.js';
 import { assertCustomerPrescription } from './prescriptions.js';
 
-export function createOrdersFromCart(userId, { addressId, paymentMethod, prescriptionId = undefined }) {
+export function createOrdersFromCart(
+  userId,
+  { addressId, paymentMethod, prescriptionId = undefined, digitalPrescriptionId = undefined },
+) {
   const addressInternalId = parseAddressId(addressId);
   const prescriptionInternalId = prescriptionId ? parsePrescriptionId(prescriptionId) : null;
+  const digitalRxInternalId = digitalPrescriptionId ? parseDigitalRxId(digitalPrescriptionId) : null;
   const checkoutReference = `SB-CHECKOUT-${randomUUID()}`;
   const transaction = db.transaction(() => {
     const cart = db.prepare("SELECT id, coupon_id FROM carts WHERE user_id = ? AND status = 'active'").get(userId);
     if (!cart) throw new AppError(422, 'Your cart is empty.');
 
-    const address = db.prepare('SELECT id FROM addresses WHERE id = ? AND user_id = ?')
+    const address = db.prepare('SELECT id, latitude, longitude FROM addresses WHERE id = ? AND user_id = ?')
       .get(addressInternalId, userId);
     if (!address) throw new AppError(404, 'Delivery address not found.');
 
     const items = db.prepare(`
       SELECT ci.product_id, ci.quantity, p.price, p.stock_qty, p.is_active,
-             p.seller_id, p.name, p.requires_prescription
+             p.seller_id, p.name, p.requires_prescription,
+             s.latitude AS seller_latitude, s.longitude AS seller_longitude
       FROM cart_items ci
       JOIN products p ON p.id = ci.product_id
+      JOIN sellers s ON s.id = p.seller_id
       WHERE ci.cart_id = ?
       ORDER BY p.seller_id, p.id
     `).all(cart.id);
@@ -33,10 +39,16 @@ export function createOrdersFromCart(userId, { addressId, paymentMethod, prescri
       if (item.quantity > item.stock_qty) throw new AppError(409, `${item.name} no longer has enough stock.`);
     }
     if (items.some((item) => item.requires_prescription)) {
-      if (!prescriptionInternalId) {
+      if (prescriptionInternalId) {
+        assertCustomerPrescription(prescriptionInternalId, userId);
+      } else if (digitalRxInternalId) {
+        const drx = db.prepare('SELECT id, patient_id FROM digital_prescriptions WHERE id = ?').get(digitalRxInternalId);
+        if (!drx || drx.patient_id !== userId) {
+          throw new AppError(404, 'Digital prescription not found.');
+        }
+      } else {
         throw new AppError(422, 'Upload a prescription for the prescription-only medicines in your cart.');
       }
-      assertCustomerPrescription(prescriptionInternalId, userId);
     }
 
     const cartSubtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -54,7 +66,13 @@ export function createOrdersFromCart(userId, { addressId, paymentMethod, prescri
     const totalDiscount = calculateDiscount(cartSubtotal, coupon);
     const groups = new Map();
     for (const item of items) {
-      const group = groups.get(item.seller_id) || { sellerId: item.seller_id, items: [], subtotal: 0 };
+      const group = groups.get(item.seller_id) || {
+        sellerId: item.seller_id,
+        sellerLatitude: item.seller_latitude,
+        sellerLongitude: item.seller_longitude,
+        items: [],
+        subtotal: 0,
+      };
       group.items.push(item);
       group.subtotal += item.price * item.quantity;
       groups.set(item.seller_id, group);
@@ -71,8 +89,12 @@ export function createOrdersFromCart(userId, { addressId, paymentMethod, prescri
 
     const insertOrder = db.prepare(`
       INSERT INTO orders
-        (customer_id, seller_id, address_id, coupon_id, status, subtotal, discount_amt, delivery_fee, total_amt)
-      VALUES (?, ?, ?, ?, 'placed', ?, ?, ?, ?)
+        (customer_id, seller_id, address_id, coupon_id, status, subtotal, discount_amt, delivery_fee, total_amt, digital_prescription_id)
+      VALUES (?, ?, ?, ?, 'placed', ?, ?, ?, ?, ?)
+    `);
+    const insertDelivery = db.prepare(`
+      INSERT INTO deliveries (order_id, distance_km, fee_rule_id, status)
+      VALUES (?, ?, ?, 'pending')
     `);
     const insertOrderItem = db.prepare(
       'INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)',
@@ -93,8 +115,15 @@ export function createOrdersFromCart(userId, { addressId, paymentMethod, prescri
     const orderIds = [];
 
     for (const group of sellerGroups) {
-      const deliveryFee = config.deliveryFee * 100;
+      const deliveryCalc = calculateDistanceDeliveryFee(
+        group.sellerLatitude,
+        group.sellerLongitude,
+        address.latitude,
+        address.longitude,
+      );
+      const deliveryFee = deliveryCalc.feePaisa;
       const total = group.subtotal - group.discount + deliveryFee;
+      const hasRx = group.items.some((item) => item.requires_prescription);
       const orderResult = insertOrder.run(
         userId,
         group.sellerId,
@@ -104,9 +133,11 @@ export function createOrdersFromCart(userId, { addressId, paymentMethod, prescri
         group.discount,
         deliveryFee,
         total,
+        hasRx && !prescriptionInternalId ? digitalRxInternalId : null,
       );
       const orderId = Number(orderResult.lastInsertRowid);
       orderIds.push(orderId);
+      insertDelivery.run(orderId, deliveryCalc.distanceKm, deliveryCalc.feeRuleId);
       insertHistory.run(orderId, userId);
       insertPayment.run(orderId, checkoutReference, paymentMethod, total);
       for (const item of group.items) {
@@ -114,8 +145,8 @@ export function createOrdersFromCart(userId, { addressId, paymentMethod, prescri
         if (!stockResult.changes) throw new AppError(409, `${item.name} no longer has enough stock.`);
         insertOrderItem.run(orderId, item.product_id, item.quantity, item.price);
       }
-      // Each pharmacy selling prescription-only items gets its own review of the prescription.
-      if (group.items.some((item) => item.requires_prescription)) {
+      // Each pharmacy selling prescription-only items gets its own review of the uploaded prescription.
+      if (hasRx && prescriptionInternalId) {
         insertOrderPrescription.run(orderId, prescriptionInternalId);
       }
     }

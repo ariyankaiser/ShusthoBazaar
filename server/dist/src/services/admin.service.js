@@ -64,16 +64,17 @@ export function verifySellerAccount(sellerId, adminUserId, status, reason) {
 }
 export function listAllDoctorsAdmin() {
     return db
-        .prepare(`SELECT id, full_name AS fullName, email, phone, specialty, bmdc_reg_no AS bmdcRegNo,
+        .prepare(`SELECT id, full_name AS fullName, email, phone, specialty, COALESCE(degree, 'MBBS') AS degree,
+              bmdc_reg_no AS bmdcRegNo,
               ROUND(consultation_fee / 100.0, 2) AS consultationFee, status, rejection_reason AS rejectionReason
        FROM doctors
        ORDER BY id DESC`)
         .all();
 }
-export function verifyDoctorAccount(doctorId, status, reason) {
+export function verifyDoctorAccount(doctorId, status, reason, adminUserId) {
     db.prepare(`UPDATE doctors
-     SET status = ?, rejection_reason = ?, reviewed_at = CURRENT_TIMESTAMP
-     WHERE id = ?`).run(status, status === 'rejected' ? reason || 'Invalid BMDC credentials' : null, doctorId);
+     SET status = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP
+     WHERE id = ?`).run(status, status === 'rejected' ? reason || 'Invalid BMDC credentials' : null, adminUserId ?? null, doctorId);
     return { success: true };
 }
 export function listCouponsAdmin() {

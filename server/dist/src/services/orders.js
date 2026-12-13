@@ -1,6 +1,7 @@
 import { db } from '../../db/index.js';
 import { AppError } from '../middleware/errors.js';
-import { orderPublicId, publicPrescriptionId } from '../utils/ids.js';
+import { orderPublicId, publicDigitalRxId, publicPrescriptionId } from '../utils/ids.js';
+import { displayDeliveryStatus } from './delivery.js';
 export function displayPrescriptionStatus(status) {
     if (status === 'approved')
         return 'Approved';
@@ -34,13 +35,15 @@ export function getOrderView(orderId) {
            s.id AS seller_internal_id, s.pharmacy_name AS seller_name,
            p.method AS payment_method, p.status AS payment_status,
            p.transaction_id, p.checkout_reference, p.paid_at,
-           i.invoice_no, i.issued_at AS invoice_issued_at
+           i.invoice_no, i.issued_at AS invoice_issued_at,
+           d.distance_km, d.status AS delivery_status, d.dispatched_at, d.delivered_at
     FROM orders o
     JOIN users u ON u.id = o.customer_id
     JOIN addresses a ON a.id = o.address_id
     JOIN sellers s ON s.id = o.seller_id
     LEFT JOIN payments p ON p.order_id = o.id
     LEFT JOIN invoices i ON i.order_id = o.id
+    LEFT JOIN deliveries d ON d.order_id = o.id
     WHERE o.id = ?
   `).get(orderId);
     if (!order)
@@ -115,6 +118,11 @@ export function getOrderView(orderId) {
         subtotal: order.subtotal / 100,
         discount: order.discount_amt / 100,
         shippingFee: order.delivery_fee / 100,
+        distanceKm: order.distance_km ?? null,
+        deliveryStatus: order.delivery_status || null,
+        deliveryStatusLabel: displayDeliveryStatus(order.delivery_status),
+        dispatchedAt: order.dispatched_at || null,
+        deliveredAt: order.delivered_at || null,
         total: order.total_amt / 100,
         paymentMethod,
         paymentStatus,
@@ -131,6 +139,7 @@ export function getOrderView(orderId) {
         rejectionReason: order.rejection_reason || null,
         requiresPrescription: items.some((item) => item.requiresPrescription),
         prescription,
+        digitalPrescriptionId: order.digital_prescription_id ? publicDigitalRxId(order.digital_prescription_id) : null,
         statusHistory,
         invoice: order.invoice_no ? { invoiceNo: order.invoice_no, issuedAt: order.invoice_issued_at } : null,
         createdAt: order.placed_at,
