@@ -10,16 +10,19 @@ export default function AdminControlPanel() {
   const [coupons, setCoupons] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [complaints, setComplaints] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
+  const [remarksById, setRemarksById] = useState({});
   const [couponForm, setCouponForm] = useState({ code: '', discountType: 'percent', discountValue: 10, minOrderAmt: 100, validTo: '2026-12-31' });
 
   const loadAll = async () => {
-    const [s, d, u, c, r, comp] = await Promise.all([
+    const [s, d, u, c, r, comp, camp] = await Promise.all([
       fetch('/api/admin/sellers', { credentials: 'include' }).then((res) => res.json()),
       fetch('/api/admin/doctors', { credentials: 'include' }).then((res) => res.json()),
       fetch('/api/admin/users', { credentials: 'include' }).then((res) => res.json()),
       fetch('/api/admin/coupons', { credentials: 'include' }).then((res) => res.json()),
       fetch('/api/admin/reviews', { credentials: 'include' }).then((res) => res.json()),
       fetch('/api/admin/complaints', { credentials: 'include' }).then((res) => res.json()),
+      fetch('/api/admin/campaigns', { credentials: 'include' }).then((res) => res.json()),
     ]);
     setSellers(s.sellers || []);
     setDoctors(d.doctors || []);
@@ -27,10 +30,32 @@ export default function AdminControlPanel() {
     setCoupons(c.coupons || []);
     setReviews(r.reviews || []);
     setComplaints(comp.complaints || []);
+    setCampaigns(camp.campaigns || []);
   };
 
   useEffect(() => {
-    loadAll().catch(console.error);
+    let active = true;
+    Promise.all([
+      fetch('/api/admin/sellers', { credentials: 'include' }).then((res) => res.json()),
+      fetch('/api/admin/doctors', { credentials: 'include' }).then((res) => res.json()),
+      fetch('/api/admin/users', { credentials: 'include' }).then((res) => res.json()),
+      fetch('/api/admin/coupons', { credentials: 'include' }).then((res) => res.json()),
+      fetch('/api/admin/reviews', { credentials: 'include' }).then((res) => res.json()),
+      fetch('/api/admin/complaints', { credentials: 'include' }).then((res) => res.json()),
+      fetch('/api/admin/campaigns', { credentials: 'include' }).then((res) => res.json()),
+    ])
+      .then(([s, d, u, c, r, comp, camp]) => {
+        if (!active) return;
+        setSellers(s.sellers || []);
+        setDoctors(d.doctors || []);
+        setUsers(u.users || []);
+        setCoupons(c.coupons || []);
+        setReviews(r.reviews || []);
+        setComplaints(comp.complaints || []);
+        setCampaigns(camp.campaigns || []);
+      })
+      .catch(console.error);
+    return () => { active = false; };
   }, []);
 
   const patchJson = async (url, body) => {
@@ -57,6 +82,7 @@ export default function AdminControlPanel() {
 
   const tabs = [
     { id: 'verifications', label: 'Seller & Doctor Verification' },
+    { id: 'campaigns', label: `Campaign Verifications (${campaigns.filter((c) => c.status === 'pending').length})` },
     { id: 'users', label: 'User Accounts' },
     { id: 'coupons', label: 'Coupons & Promos' },
     { id: 'moderation', label: 'Reviews & Complaints' },
@@ -121,6 +147,7 @@ export default function AdminControlPanel() {
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
                     <th className="pb-2">Doctor</th>
+                    <th className="pb-2">Degree</th>
                     <th className="pb-2">Specialty</th>
                     <th className="pb-2">BMDC Reg No</th>
                     <th className="pb-2">Status</th>
@@ -131,6 +158,7 @@ export default function AdminControlPanel() {
                   {doctors.map((d) => (
                     <tr key={d.id}>
                       <td className="py-3 font-medium text-slate-900">{d.fullName}</td>
+                      <td className="py-3">{d.degree || 'MBBS'}</td>
                       <td className="py-3">{d.specialty}</td>
                       <td className="py-3">{d.bmdcRegNo}</td>
                       <td className="py-3 uppercase font-semibold text-xs">{d.status}</td>
@@ -143,6 +171,63 @@ export default function AdminControlPanel() {
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+
+        {tab === 'campaigns' && (
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <h2 className="font-bold text-slate-900">Medical Fundraising Campaign Verifications</h2>
+            {campaigns.length === 0 ? (
+              <p className="text-sm text-slate-500">No medical campaigns submitted yet.</p>
+            ) : (
+              <div className="space-y-4">
+                {campaigns.map((c) => (
+                  <div key={c.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-slate-900">{c.title}</h3>
+                          <span className="text-xs font-bold uppercase text-teal-700">{c.status}</span>
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          {c.id} · Patient: {c.patientName} · Hospital: {c.hospitalName} · Target: ৳{c.targetAmount.toLocaleString()} · By {c.creatorName}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-700">{c.story}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {(c.documents || []).map((doc) => (
+                        <a key={doc.id} href={doc.fileUrl} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-teal-700 hover:underline">
+                          {doc.docTypeLabel}: {doc.fileName}
+                        </a>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                      <input
+                        placeholder="Admin remarks (required for rejection)"
+                        value={remarksById[c.id] ?? c.adminRemarks ?? ''}
+                        onChange={(e) => setRemarksById((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                        className="flex-1 min-w-[220px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                      />
+                      <button
+                        onClick={() => patchJson(`/api/admin/campaigns/${c.id}/verify`, { status: 'approved', remarks: remarksById[c.id] || 'Documents verified and approved' })}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => patchJson(`/api/admin/campaigns/${c.id}/verify`, { status: 'rejected', remarks: remarksById[c.id] || 'Insufficient or unclear medical documents' })}
+                        className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

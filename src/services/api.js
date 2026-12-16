@@ -45,6 +45,7 @@ export const api = {
     login: (body) => request('/auth/login', json('POST', body)),
     logout: () => request('/auth/logout', json('POST', {})),
     register: (body) => request('/auth/register', json('POST', body)),
+    registerDoctor: (body) => request('/auth/register-doctor', json('POST', body)),
   },
   products: {
     list: (params = {}) => {
@@ -58,7 +59,7 @@ export const api = {
     categories: () => request('/categories'),
   },
   cart: {
-    get: () => request('/cart'),
+    get: (addressId) => request(withQuery('/cart', addressId ? { addressId } : {})),
     add: (body) => request('/cart/items', json('POST', body)),
     update: (productId, body) => request(`/cart/items/${encodeURIComponent(productId)}`, json('PATCH', body)),
     remove: (productId) => request(`/cart/items/${encodeURIComponent(productId)}`, { method: 'DELETE' }),
@@ -132,5 +133,45 @@ export const api = {
     getLoyalty: () => request('/marketing/loyalty'),
     claimReferral: (code) => request('/marketing/loyalty/referral/claim', json('POST', { code })),
     redeemPoints: (points) => request('/marketing/loyalty/redeem', json('POST', { points })),
+  doctors: {
+    list: (params) => request(withQuery('/doctors', params)),
+    detail: (id) => request(`/doctors/${encodeURIComponent(id)}`),
+    me: () => request('/doctors/me'),
+    updateMe: (body) => request('/doctors/me', json('PATCH', body)),
+    addAvailability: (body) => request('/doctors/me/availability', json('POST', body)),
+    removeAvailability: (slotId) => request(`/doctors/me/availability/${encodeURIComponent(slotId)}`, { method: 'DELETE' }),
+  },
+  appointments: {
+    book: (body) => request('/appointments', json('POST', body)),
+    list: () => request('/appointments'),
+    get: (id) => request(`/appointments/${encodeURIComponent(id)}`),
+    updateStatus: (id, status) => request(`/appointments/${encodeURIComponent(id)}/status`, json('PATCH', { status })),
+    updateConsultation: (id, body) => request(`/appointments/${encodeURIComponent(id)}/consultation`, json('PATCH', body)),
+    messages: (id) => request(`/appointments/${encodeURIComponent(id)}/messages`),
+    sendMessage: (id, body) => request(`/appointments/${encodeURIComponent(id)}/messages`, json('POST', { body })),
+  },
+  digitalPrescriptions: {
+    issue: (appointmentId, body) => request(`/appointments/${encodeURIComponent(appointmentId)}/prescription`, json('POST', body)),
+    list: () => request('/digital-prescriptions'),
+    get: (id) => request(`/digital-prescriptions/${encodeURIComponent(id)}`),
+    order: (id) => request(`/digital-prescriptions/${encodeURIComponent(id)}/order`, json('POST', {})),
+  },
+  reminders: {
+    list: () => request('/reminders'),
+    create: (body) => request('/reminders', json('POST', body)),
+    toggle: (id, isActive) => request(`/reminders/${encodeURIComponent(id)}`, json('PATCH', { isActive })),
+    log: (id, body) => request(`/reminders/${encodeURIComponent(id)}/log`, json('POST', body)),
+    remove: (id) => request(`/reminders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  },
+  campaigns: {
+    listApproved: () => request('/campaigns'),
+    listMine: () => request('/campaigns/mine'),
+    uploadDocument: (docType, file) => {
+      const form = new FormData();
+      form.append('docType', docType);
+      form.append('file', file);
+      return request('/campaigns/documents', { method: 'POST', body: form });
+    },
+    create: (body) => request('/campaigns', json('POST', body)),
   },
 };

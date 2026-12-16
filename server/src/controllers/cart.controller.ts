@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
 import {
   addCartBundle,
@@ -31,8 +31,8 @@ const couponSchema = z.object({ code: z.string().trim().min(1).max(30) });
 @Controller('cart')
 export class CartController {
   @Get()
-  get(@Req() request: AuthenticatedRequest) {
-    return getCart(request.auth!.id);
+  get(@Req() request: AuthenticatedRequest, @Query('addressId') addressId?: string) {
+    return getCart(request.auth!.id, addressId);
   }
 
   @Delete()

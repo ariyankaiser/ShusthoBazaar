@@ -2,7 +2,7 @@ PRAGMA foreign_keys = ON;
 
 CREATE TABLE roles (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL UNIQUE CHECK (name IN ('customer', 'seller', 'admin'))
+  name TEXT NOT NULL UNIQUE CHECK (name IN ('customer', 'seller', 'doctor', 'admin'))
 );
 
 CREATE TABLE users (

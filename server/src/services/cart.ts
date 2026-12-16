@@ -1,8 +1,10 @@
 import { db } from '../../db/index.js';
 import { config } from '../../config/index.js';
 import { AppError } from '../middleware/errors.js';
+import { parseAddressId, publicSellerId } from '../utils/ids.js';
 import { mapProduct } from './catalogue.js';
 import { evaluateTargetedCoupon, mapBundle } from './marketing.service.js';
+import { calculateDistanceDeliveryFee } from './delivery.js';
 
 const cartIdForUser = db.prepare("SELECT id FROM carts WHERE user_id = ? AND status = 'active'");
 
@@ -22,6 +24,7 @@ function cartRows(cartId) {
     SELECT p.id, p.name, p.generic_name, p.description, p.price, p.stock_qty,
            p.requires_prescription, p.is_active, c.name AS category,
            s.id AS seller_id, s.pharmacy_name AS seller_name,
+           s.latitude AS seller_latitude, s.longitude AS seller_longitude,
            (SELECT image_url FROM product_images pi
             WHERE pi.product_id = p.id ORDER BY sort_order, id LIMIT 1) AS image,
            ci.quantity
@@ -92,13 +95,13 @@ function buildEligibleCouponLines(rows, bundles) {
   return lines;
 }
 
-export function getCart(userId) {
+export function getCart(userId, addressId = undefined) {
   const cartId = getOrCreateCartId(userId);
   const rows = cartRows(cartId);
   const bundles = cartBundleRows(cartId);
 
   const items = rows.map((row) => ({ ...mapProduct(row), quantity: row.quantity }));
-  const itemsSubtotalPaisa = rows.reduce((sum, row) => sum + row.price * row.quantity, 0);
+const itemsSubtotalPaisa = rows.reduce((sum, row) => sum + row.price * row.quantity, 0);
   const bundlesOriginalPaisa = bundles.reduce((sum, b) => sum + Math.round(b.originalTotal * 100) * b.quantity, 0);
   const bundlesSubtotalPaisa = bundles.reduce((sum, b) => sum + Math.round(b.bundlePrice * 100) * b.quantity, 0);
   const bundleSavingsPaisa = Math.max(0, bundlesOriginalPaisa - bundlesSubtotalPaisa);
@@ -132,12 +135,62 @@ export function getCart(userId) {
   }
   const pointsDiscountPaisa = pointsRedeemed * 100;
 
-  const sellerIds = new Set([
-    ...rows.map((row) => row.seller_id),
-    ...bundles.map((b) => b.seller_id).filter(Boolean),
-  ]);
-  const sellerCount = sellerIds.size;
-  const shippingFeePaisa = sellerCount * config.deliveryFee * 100;
+  const sellers = new Map();
+  for (const row of rows) {
+    if (!sellers.has(row.seller_id)) {
+      sellers.set(row.seller_id, {
+        sellerId: row.seller_id,
+        sellerName: row.seller_name,
+        latitude: row.seller_latitude,
+        longitude: row.seller_longitude,
+      });
+    }
+  }
+  for (const b of bundles) {
+    if (b.seller_id && !sellers.has(b.seller_id)) {
+      sellers.set(b.seller_id, {
+        sellerId: b.seller_id,
+        sellerName: b.seller_name,
+        latitude: b.seller_latitude,
+        longitude: b.seller_longitude,
+      });
+    }
+  }
+  const sellerCount = sellers.size;
+
+  let deliveryAddress = null;
+  if (addressId) {
+    const internalAddressId = parseAddressId(addressId);
+    deliveryAddress = db.prepare('SELECT id, latitude, longitude FROM addresses WHERE id = ? AND user_id = ?')
+      .get(internalAddressId, userId);
+  } else {
+    deliveryAddress = db.prepare('SELECT id, latitude, longitude FROM addresses WHERE user_id = ? ORDER BY is_default DESC, id DESC LIMIT 1')
+      .get(userId);
+  }
+
+  let shippingFee = 0;
+  const deliveryBreakdown = [];
+  if (deliveryAddress && sellerCount > 0) {
+    for (const seller of sellers.values()) {
+      const calc = calculateDistanceDeliveryFee(
+        seller.latitude,
+        seller.longitude,
+        deliveryAddress.latitude,
+        deliveryAddress.longitude,
+      );
+      shippingFee += calc.feePaisa;
+      deliveryBreakdown.push({
+        sellerId: publicSellerId(seller.sellerId),
+        sellerName: seller.sellerName,
+        distanceKm: calc.distanceKm,
+        fee: calc.feePaisa / 100,
+        ruleLabel: calc.ruleLabel,
+      });
+    }
+  } else {
+    shippingFee = sellerCount * config.deliveryFee * 100;
+  }
+  const shippingFeePaisa = shippingFee;
 
   return {
     items,
@@ -154,11 +207,12 @@ export function getCart(userId) {
     pointsRedeemed,
     pointsDiscount: pointsDiscountPaisa / 100,
     sellerCount,
-    shippingFee: shippingFeePaisa / 100,
-    totalItems:
-      items.reduce((sum, item) => sum + item.quantity, 0) +
-      bundles.reduce((sum, b) => sum + b.quantity, 0),
-    total: Math.max(0, subtotalPaisa - discountPaisa - pointsDiscountPaisa + shippingFeePaisa) / 100,
+shippingFee: shippingFeePaisa / 100,
+  deliveryBreakdown,
+  distanceBased: Boolean(deliveryAddress),
+  totalItems: items.reduce((sum, item) => sum + item.quantity, 0) +
+    bundles.reduce((sum, b) => sum + b.quantity, 0),
+  total: Math.max(0, subtotalPaisa - discountPaisa - pointsDiscountPaisa + shippingFeePaisa) / 100,
   };
 }
 

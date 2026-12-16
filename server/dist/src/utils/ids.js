@@ -45,3 +45,23 @@ export function parsePrescriptionId(value) {
         throw new AppError(400, 'Invalid prescription ID.');
     return id;
 }
+export function publicDoctorId(id) {
+    return `d${String(id).padStart(3, '0')}`;
+}
+export const parseDoctorId = (value) => parsePrefixedId(value, 'd', 'doctor ID');
+export function publicAppointmentId(id) {
+    return `APT-${String(id).padStart(6, '0')}`;
+}
+export const parseAppointmentId = (value) => parsePrefixedId(value, 'APT-', 'appointment ID');
+export function publicDigitalRxId(id) {
+    return `DRX-${String(id).padStart(6, '0')}`;
+}
+export const parseDigitalRxId = (value) => parsePrefixedId(value, 'DRX-', 'digital prescription ID');
+export function publicCampaignId(id) {
+    return `CMP-${String(id).padStart(6, '0')}`;
+}
+export const parseCampaignId = (value) => parsePrefixedId(value, 'CMP-', 'campaign ID');
+export function publicCampaignDocId(id) {
+    return `CDOC-${String(id).padStart(6, '0')}`;
+}
+export const parseCampaignDocId = (value) => parsePrefixedId(value, 'CDOC-', 'campaign document ID');

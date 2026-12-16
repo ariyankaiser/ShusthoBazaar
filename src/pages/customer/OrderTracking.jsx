@@ -148,7 +148,19 @@ export default function OrderTracking() {
                 {order.paymentStatus}
               </div>
             </div>
-            <p className="mt-4 text-sm text-slate-600">Estimated delivery: 12:30 PM today</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+              <span>Delivery progress: <strong className="text-slate-900">{order.deliveryStatusLabel || order.status}</strong></span>
+              {order.distanceKm != null && (
+                <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                  Pharmacy distance: {order.distanceKm} km
+                </span>
+              )}
+              {order.digitalPrescriptionId && (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                  Digital Rx: {order.digitalPrescriptionId}
+                </span>
+              )}
+            </div>
               {error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
             {order.payment.status === 'failed' && order.payment.method === 'mock' && (
               <Link to={`/payment?checkoutReference=${encodeURIComponent(order.payment.checkoutReference)}`} className="mt-4 inline-flex rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white">

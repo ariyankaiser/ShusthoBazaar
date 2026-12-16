@@ -27,6 +27,7 @@ const rxStyles = {
 
 function prescriptionBlocker(order) {
   if (order.status !== 'Placed' || !order.requiresPrescription) return '';
+  if (order.digitalPrescriptionId) return '';
   if (!order.prescription) return 'No prescription was attached. Reject this order.';
   if (order.prescription.status === 'pending') return 'Verify the prescription before confirming.';
   if (order.prescription.status === 'rejected') return 'Prescription rejected. Waiting for the customer to send a new one.';
@@ -144,6 +145,16 @@ export default function OrderManagement() {
                     {order.prescription && (
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${rxStyles[order.prescription.status]}`}>
                         Rx {order.prescription.statusLabel.toLowerCase()}
+                      </span>
+                    )}
+                    {order.digitalPrescriptionId && (
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">
+                        Doctor Rx ({order.digitalPrescriptionId})
+                      </span>
+                    )}
+                    {order.distanceKm != null && (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
+                        {order.distanceKm} km · {order.deliveryStatusLabel || 'Pending Dispatch'}
                       </span>
                     )}
                   </div>

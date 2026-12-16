@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthenticatedRequest, Roles } from '../security/auth.guards.js';
 import { parseInput } from '../common/validation.js';
+import { parseCampaignId } from '../utils/ids.js';
 import {
   createCouponAdmin,
   listAllDoctorsAdmin,
@@ -17,10 +18,16 @@ import {
   verifyDoctorAccount,
   verifySellerAccount,
 } from '../services/admin.service.js';
+import { listAllCampaignsAdmin, verifyCampaignAdmin } from '../services/campaigns.js';
 
 const verifySchema = z.object({
   status: z.enum(['approved', 'rejected']),
   reason: z.string().trim().max(500).optional(),
+});
+
+const verifyCampaignSchema = z.object({
+  status: z.enum(['approved', 'rejected']),
+  remarks: z.string().trim().max(1000).optional(),
 });
 
 const couponSchema = z.object({
@@ -62,9 +69,20 @@ export class AdminController {
   }
 
   @Patch('doctors/:id/verify')
-  verifyDoctor(@Param('id') id: string, @Body() body: unknown) {
+  verifyDoctor(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
     const input = parseInput(verifySchema, body);
-    return verifyDoctorAccount(Number(id), input.status, input.reason);
+    return verifyDoctorAccount(Number(id), input.status, input.reason, req.auth!.id);
+  }
+
+  @Get('campaigns')
+  campaigns() {
+    return { campaigns: listAllCampaignsAdmin() };
+  }
+
+  @Patch('campaigns/:id/verify')
+  verifyCampaign(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    const input = parseInput(verifyCampaignSchema, body);
+    return { campaign: verifyCampaignAdmin(parseCampaignId(id), req.auth!.id, input.status, input.remarks) };
   }
 
   @Get('coupons')

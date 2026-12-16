@@ -23,6 +23,8 @@ function assertPrescriptionApproved(orderId) {
     WHERE oi.order_id = ? AND p.requires_prescription = 1 LIMIT 1
   `).get(orderId);
   if (!needsPrescription) return;
+  const orderRow = db.prepare('SELECT digital_prescription_id FROM orders WHERE id = ?').get(orderId);
+  if (orderRow?.digital_prescription_id) return;
   const review = db.prepare('SELECT status FROM order_prescriptions WHERE order_id = ?').get(orderId);
   if (!review) {
     throw new AppError(409, 'This order has prescription-only medicine but no prescription. Reject the order instead.');
@@ -116,7 +118,24 @@ export function advanceOrderStatus(orderId, nextStatus, auth) {
       'INSERT INTO order_status_history (order_id, status, changed_by) VALUES (?, ?, ?)',
     ).run(orderId, nextStatus, auth.id);
 
-    if (nextStatus === 'delivered') {
+    if (nextStatus === 'confirmed') {
+      db.prepare(`
+        UPDATE deliveries
+        SET status = 'dispatched', dispatched_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE order_id = ?
+      `).run(orderId);
+    } else if (nextStatus === 'out_for_delivery') {
+      db.prepare(`
+        UPDATE deliveries
+        SET status = 'out_for_delivery', updated_at = CURRENT_TIMESTAMP
+        WHERE order_id = ?
+      `).run(orderId);
+    } else if (nextStatus === 'delivered') {
+      db.prepare(`
+        UPDATE deliveries
+        SET status = 'delivered', delivered_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE order_id = ?
+      `).run(orderId);
       db.prepare(`
         UPDATE payments SET status = 'success', paid_at = CURRENT_TIMESTAMP
         WHERE order_id = ? AND method = 'cod' AND status = 'pending'

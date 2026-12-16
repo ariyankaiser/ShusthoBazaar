@@ -10,6 +10,8 @@ const EMPTY_CART = {
   subtotal: 0,
   totalItems: 0,
   shippingFee: 0,
+  deliveryBreakdown: [],
+  distanceBased: false,
   discount: 0,
   loyaltyBalance: 0,
   maxRedeemablePoints: 0,
@@ -25,11 +27,13 @@ export function CartProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const refreshCart = useCallback(async () => {
-    if (user?.role !== 'customer') return;
+  const refreshCart = useCallback(async (addressId) => {
+    if (user?.role !== 'customer') {
+      return;
+    }
     setLoading(true);
     try {
-      setSavedCart(await api.cart.get());
+      setSavedCart(await api.cart.get(addressId));
       setError('');
     } catch (requestError) {
       setError(requestError.message);
@@ -136,6 +140,8 @@ export function CartProvider({ children }) {
     pointsRedeemed: cart.pointsRedeemed ?? 0,
     pointsDiscount: cart.pointsDiscount ?? 0,
     shippingFee: cart.shippingFee,
+    deliveryBreakdown: cart.deliveryBreakdown || [],
+    distanceBased: Boolean(cart.distanceBased),
     total: cart.total,
     totalItems: cart.totalItems,
   }), [
