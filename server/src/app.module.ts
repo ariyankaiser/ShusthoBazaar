@@ -16,6 +16,9 @@ import { AppointmentsController } from './controllers/appointments.controller.js
 import { DigitalPrescriptionsController } from './controllers/digitalPrescriptions.controller.js';
 import { RemindersController } from './controllers/reminders.controller.js';
 import { CampaignsController } from './controllers/campaigns.controller.js';
+import { PharmaciesController } from './controllers/pharmacies.controller.js';
+import { BroadcastsController } from './controllers/broadcasts.controller.js';
+import { DonationsController } from './controllers/donations.controller.js';
 import { AuthGuard, RolesGuard } from './security/auth.guards.js';
 
 @Module({
@@ -36,6 +39,9 @@ import { AuthGuard, RolesGuard } from './security/auth.guards.js';
     DigitalPrescriptionsController,
     RemindersController,
     CampaignsController,
+    PharmaciesController,
+    BroadcastsController,
+    DonationsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

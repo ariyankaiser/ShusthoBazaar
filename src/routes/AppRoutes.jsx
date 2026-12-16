@@ -33,6 +33,11 @@ import DoctorLayout from '../layouts/DoctorLayout';
 import DoctorDashboard from '../pages/doctor/DoctorDashboard';
 import DoctorAvailability from '../pages/doctor/DoctorAvailability';
 import DoctorAppointments from '../pages/doctor/DoctorAppointments';
+import NearbyPharmacies from '../pages/customer/NearbyPharmacies';
+import PharmacyStorefront from '../pages/customer/PharmacyStorefront';
+import UrgentBroadcast from '../pages/customer/UrgentBroadcast';
+import SellerBroadcasts from '../pages/seller/SellerBroadcasts';
+import CampaignDonatePage from '../pages/customer/CampaignDonatePage';
 
 export default function AppRoutes() {
   return (
@@ -46,8 +51,12 @@ export default function AppRoutes() {
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<ProductCatalog />} />
           <Route path="/products/:id" element={<ProductDetails />} />
+          <Route path="/pharmacies" element={<NearbyPharmacies />} />
+          <Route path="/pharmacies/:id" element={<PharmacyStorefront />} />
+          <Route path="/urgent-broadcast" element={<ProtectedRoute allowedRoles={['customer']}><UrgentBroadcast /></ProtectedRoute>} />
           <Route path="/doctors" element={<DoctorsDirectory />} />
           <Route path="/campaigns" element={<CampaignsPage />} />
+          <Route path="/campaigns/:id" element={<CampaignDonatePage />} />
           <Route path="/appointments" element={<ProtectedRoute allowedRoles={['customer']}><AppointmentsPage /></ProtectedRoute>} />
           <Route path="/prescriptions" element={<ProtectedRoute allowedRoles={['customer']}><DigitalPrescriptionsPage /></ProtectedRoute>} />
           <Route path="/consultations/:id" element={<ProtectedRoute allowedRoles={['customer', 'doctor', 'admin']}><ConsultationRoom /></ProtectedRoute>} />
@@ -70,6 +79,7 @@ export default function AppRoutes() {
           <Route path="/seller/products" element={<ProductManagement />} />
           <Route path="/seller/orders" element={<OrderManagement />} />
           <Route path="/seller/prescriptions" element={<PrescriptionVerification />} />
+          <Route path="/seller/broadcasts" element={<SellerBroadcasts />} />
         </Route>
       </Routes>
     </BrowserRouter>

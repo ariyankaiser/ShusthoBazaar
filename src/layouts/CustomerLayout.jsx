@@ -142,6 +142,14 @@ export default function CustomerLayout() {
                 Product Catalog
               </NavLink>
               <NavLink
+                to="/pharmacies"
+                className={({ isActive }) =>
+                  `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                }
+              >
+                Nearby Pharmacies
+              </NavLink>
+              <NavLink
                 to="/doctors"
                 className={({ isActive }) =>
                   `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
@@ -185,6 +193,14 @@ export default function CustomerLayout() {
               )}
               {user?.role === 'customer' && (
                 <>
+                  <NavLink
+                    to="/urgent-broadcast"
+                    className={({ isActive }) =>
+                      `px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap font-medium ${isActive ? "bg-teal-50 text-teal-800 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"}`
+                    }
+                  >
+                    Urgent Rx
+                  </NavLink>
                   <NavLink
                     to="/appointments"
                     className={({ isActive }) =>

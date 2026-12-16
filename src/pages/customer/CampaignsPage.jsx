@@ -179,10 +179,33 @@ export default function CampaignsPage() {
 
                 <p className="text-sm text-slate-600 leading-relaxed">{c.story}</p>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                  <Hospital className="h-4 w-4 text-teal-700" />
-                  <strong>{c.hospitalName}</strong>
-                  {c.adminRemarks && <span className="ml-auto text-emerald-700 font-medium">Admin note: {c.adminRemarks}</span>}
+                {c.adminRemarks && (
+                  <p className="text-xs font-medium text-emerald-700">Admin note: {c.adminRemarks}</p>
+                )}
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <div className="flex justify-between text-xs font-semibold text-slate-700">
+                    <span>৳{c.raisedAmount.toLocaleString()} raised</span>
+                    <span>{c.targetAmount > 0 ? Math.min(100, Math.round((c.raisedAmount / c.targetAmount) * 100)) : 0}%</span>
+                  </div>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className="h-full rounded-full bg-teal-600"
+                      style={{ width: `${c.targetAmount > 0 ? Math.min(100, Math.round((c.raisedAmount / c.targetAmount) * 100)) : 0}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Hospital className="h-4 w-4 text-teal-700" />
+                    <strong>{c.hospitalName}</strong>
+                  </span>
+                  <Link
+                    to={`/campaigns/${c.id}`}
+                    className="inline-flex items-center rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    Donate &amp; View Proof →
+                  </Link>
                 </div>
               </article>
             ))}
@@ -287,12 +310,20 @@ export default function CampaignsPage() {
                   </p>
                 )}
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {c.documents.map((doc) => (
                     <a key={doc.id} href={doc.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-teal-700 hover:underline">
                       <FileText className="h-3.5 w-3.5" /> {doc.docTypeLabel}: {doc.fileName}
                     </a>
                   ))}
+                  {c.status === 'approved' && (
+                    <Link
+                      to={`/campaigns/${c.id}`}
+                      className="ml-auto inline-flex items-center rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                    >
+                      Post Fund-Use Proof →
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}
