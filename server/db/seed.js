@@ -153,6 +153,27 @@ function seed() {
       insertImage.run(productId, image);
     }
 
+    const customerUserId = userIds.get('customer@shusthobazaar.demo');
+    const reviewSellerId = pharmacies[0].id;
+    const firstProductId = Number(db.prepare('SELECT id FROM products ORDER BY id LIMIT 1').get().id);
+    db.prepare(`
+      INSERT INTO reviews (customer_id, target_type, product_id, rating, comment, is_verified)
+      VALUES (?, 'product', ?, 5, ?, 1)
+    `).run(customerUserId, firstProductId, 'Good packaging and arrived as expected. Demo review.');
+    db.prepare(`
+      INSERT INTO reviews (customer_id, target_type, seller_id, rating, comment, is_verified)
+      VALUES (?, 'seller', ?, 5, ?, 1)
+    `).run(customerUserId, reviewSellerId, 'Helpful pharmacy and quick order handling. Demo review.');
+    db.prepare(`
+      INSERT INTO reviews (customer_id, target_type, doctor_id, rating, comment)
+      VALUES (?, 'doctor', 1, ?, ?)
+    `).run(customerUserId, 4, 'Professional and clear consultation. Demo review.');
+
+    db.prepare(`
+      INSERT INTO feedback_complaints (customer_id, subject, description, category, status)
+      VALUES (?, ?, ?, 'delivery', 'open')
+    `).run(customerUserId, 'Demo delivery complaint', 'This is a sample complaint to demonstrate the admin resolution workflow.');
+
     const now = new Date();
     const validFrom = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
     const validTo = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();

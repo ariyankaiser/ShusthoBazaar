@@ -10,6 +10,9 @@ erDiagram
     users ||--o{ appointments : "books"
     users ||--o{ notifications : "receives"
     users ||--o{ consultation_messages : "sends"
+    users ||--o{ reviews : "writes"
+    users ||--o{ complaints : "files"
+    users ||--o{ complaints : "resolves"
 
     sellers ||--o{ products : "lists"
     sellers ||--o{ orders : "fulfils"
@@ -18,6 +21,13 @@ erDiagram
     products ||--o{ product_images : "has"
     products ||--o{ cart_items : "in"
     products ||--o{ order_items : "in"
+    products ||--o{ reviews : "receives"
+    products ||--o{ complaints : "referenced by"
+    sellers ||--o{ reviews : "receives"
+    sellers ||--o{ complaints : "referenced by"
+    doctors ||--o{ reviews : "receives"
+    doctors ||--o{ complaints : "referenced by"
+    orders ||--o{ complaints : "referenced by"
 
     carts ||--o{ cart_items : "contains"
 
@@ -228,4 +238,30 @@ erDiagram
         bigint user_id FK
         varchar type
         boolean is_read
+    }
+    reviews {
+        int id PK
+        int customer_id FK
+        enum target_type
+        int product_id FK
+        int seller_id FK
+        int doctor_id FK
+        int rating
+        text comment
+        boolean is_verified
+        boolean is_visible
+        datetime created_at
+    }
+    complaints {
+        int id PK
+        int customer_id FK
+        varchar subject
+        text description
+        enum category
+        int related_order_id FK
+        enum status
+        text admin_resolution
+        int assigned_admin_id FK
+        datetime created_at
+        datetime resolved_at
     }

@@ -1,0 +1,272 @@
+
+.nearby-page {
+  width: min(1280px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 40px 0 24px;
+}
+
+.nearby-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.nearby-eyebrow {
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+  margin-bottom: 8px;
+}
+
+.nearby-heading h1 {
+  color: #0f172a;
+  font-size: clamp(27px, 4vw, 36px);
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.nearby-description {
+  color: #64748b;
+  font-size: 14px;
+  margin-top: 7px;
+}
+
+.locate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #0f766e;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.locate-button:hover {
+  background: #115e59;
+}
+
+.locate-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.locate-button span {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.nearby-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: white;
+}
+
+.nearby-controls label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.nearby-controls select {
+  min-width: 100px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: white;
+  color: #0f172a;
+}
+
+.nearby-hint {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.location-message {
+  margin: 12px 2px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.nearby-error {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.nearby-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.9fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.nearby-map-section {
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: white;
+}
+
+.nearby-map {
+  width: 100%;
+  height: 540px;
+  z-index: 1;
+}
+
+.nearby-results {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: white;
+}
+
+.results-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.results-heading h2 {
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.results-heading p {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.loading-label {
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.nearby-empty {
+  padding: 22px 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 9px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pharmacy-card {
+  margin-top: 12px;
+  padding: 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.pharmacy-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pharmacy-symbol {
+  display: flex;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: #ccfbf1;
+  color: #0f766e;
+  font-size: 27px;
+  font-weight: 500;
+}
+
+.pharmacy-details h3 {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pharmacy-details p {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pharmacy-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 11px;
+}
+
+.approved-label {
+  color: #0f766e;
+  font-weight: 700;
+}
+
+.pharmacy-card-bottom strong {
+  color: #334155;
+}
+
+.distance-disclaimer {
+  margin-top: 18px;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 850px) {
+  .nearby-content {
+    grid-template-columns: 1fr;
+  }
+
+  .nearby-map {
+    height: 420px;
+  }
+}
+
+@media (max-width: 560px) {
+  .nearby-page {
+    padding-top: 25px;
+  }
+
+  .nearby-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nearby-map {
+    height: 350px;
+  }
+
+  .nearby-controls {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

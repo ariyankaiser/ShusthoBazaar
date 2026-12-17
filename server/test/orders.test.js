@@ -159,3 +159,99 @@ test('invoice endpoint returns JSON and is idempotent', async () => {
   assert.equal(invoice.items[0].unitPrice, 100);
   assert.equal((await second.json()).invoiceNo, invoice.invoiceNo);
 });
+
+// ---------------------------------------------------------------------------
+// F3: one-click reorder
+// ---------------------------------------------------------------------------
+const reorder = (orderId, cookie) => fetch(`${baseUrl}/api/orders/${orderId}/reorder`, {
+  method: 'POST',
+  headers: cookie ? { cookie, 'content-type': 'application/json' } : { 'content-type': 'application/json' },
+  body: '{}',
+});
+const getCart = async () => (await fetch(`${baseUrl}/api/cart`, { headers: { cookie: customerCookie } })).json();
+const clearCart = () => fetch(`${baseUrl}/api/cart`, { method: 'DELETE', headers: { cookie: customerCookie } });
+const quantityInCart = (cart, productId) => cart.items.find((item) => item.id === productId)?.quantity ?? 0;
+
+test('reorder copies a previous order into the cart, merges quantities and uses current prices', async () => {
+  await clearCart();
+  const first = await reorder(orderIds[0], customerCookie);
+  assert.equal(first.status, 200);
+  const body = await first.json();
+  assert.deepEqual(body.added.map((item) => [item.productId, item.quantity]), [['p001', 1]]);
+  assert.deepEqual(body.skipped, []);
+  assert.equal(body.partial, false);
+  assert.equal(quantityInCart(body.cart, 'p001'), 1);
+
+  // Reordering again merges into the existing cart line instead of replacing it.
+  const second = await (await reorder(orderIds[0], customerCookie)).json();
+  assert.equal(quantityInCart(second.cart, 'p001'), 2);
+
+  // Items from an order placed with another pharmacy are added too (multi-vendor cart).
+  const other = await (await reorder(orderIds[1], customerCookie)).json();
+  assert.equal(quantityInCart(other.cart, 'p023'), 1);
+  assert.equal(quantityInCart(other.cart, 'p001'), 2);
+  assert.equal(other.cart.sellerCount, 2);
+
+  // Current catalogue price applies, while the historical order keeps its own price.
+  db.prepare('UPDATE products SET price = 4000 WHERE id = 1').run();
+  const cart = await getCart();
+  assert.equal(cart.items.find((item) => item.id === 'p001').price, 40);
+  const oldOrder = await (await fetch(`${baseUrl}/api/orders/${orderIds[0]}`, { headers: { cookie: customerCookie } })).json();
+  assert.equal(oldOrder.items[0].price, 35);
+  db.prepare('UPDATE products SET price = 3500 WHERE id = 1').run();
+});
+
+test('reorder skips unavailable and out-of-stock items and caps quantity to available stock', async () => {
+  await clearCart();
+  await postJson('/cart/items', { productId: 'p001', quantity: 3 }, customerCookie);
+  const checkout = await postJson('/checkout', { addressId, paymentMethod: 'cod' }, customerCookie);
+  const bigOrderId = (await checkout.json()).orders[0].id;
+  await clearCart();
+
+  // Only 2 left in stock: 2 of the 3 ordered units are added and the cart flags it as partial.
+  db.prepare('UPDATE products SET stock_qty = 2 WHERE id = 1').run();
+  const partial = await (await reorder(bigOrderId, customerCookie)).json();
+  assert.equal(partial.partial, true);
+  assert.deepEqual(partial.added.map((item) => [item.quantity, item.requested]), [[2, 3]]);
+  assert.equal(quantityInCart(partial.cart, 'p001'), 2);
+
+  // The cart already holds every remaining unit, so nothing more can be added.
+  const full = await (await reorder(bigOrderId, customerCookie)).json();
+  assert.deepEqual(full.added, []);
+  assert.equal(full.skipped[0].reason, 'cart_limit_reached');
+  assert.equal(quantityInCart(full.cart, 'p001'), 2);
+
+  await clearCart();
+  db.prepare('UPDATE products SET stock_qty = 0 WHERE id = 1').run();
+  const outOfStock = await (await reorder(bigOrderId, customerCookie)).json();
+  assert.equal(outOfStock.skipped[0].reason, 'out_of_stock');
+  assert.equal(outOfStock.cart.items.length, 0);
+
+  db.prepare('UPDATE products SET stock_qty = 50, is_active = 0 WHERE id = 1').run();
+  const inactive = await (await reorder(bigOrderId, customerCookie)).json();
+  assert.equal(inactive.skipped[0].reason, 'unavailable');
+  assert.equal(inactive.cart.items.length, 0);
+
+  db.prepare('UPDATE products SET stock_qty = 50, is_active = 1 WHERE id = 1').run();
+  await clearCart();
+});
+
+test('reorder is restricted to the customer who owns the order', async () => {
+  await clearCart();
+  const stranger = await postJson('/auth/register', {
+    name: 'Reorder Stranger',
+    email: 'reorder-stranger@example.test',
+    password: 'CustomerPassword123',
+  }, '');
+  const strangerCookie = stranger.headers.get('set-cookie').split(';', 1)[0];
+
+  assert.equal((await reorder(orderIds[0], strangerCookie)).status, 404);
+  assert.equal((await reorder(orderIds[0], sellerCookie)).status, 403);
+  assert.equal((await reorder(orderIds[0], adminCookie)).status, 403);
+  assert.equal((await reorder(orderIds[0], '')).status, 401);
+  assert.equal((await reorder('SB-999999', customerCookie)).status, 404);
+  assert.equal((await reorder('not-an-order', customerCookie)).status, 400);
+
+  // None of the rejected attempts touched the real customer's cart.
+  assert.equal((await getCart()).items.length, 0);
+});

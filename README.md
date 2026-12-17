@@ -115,6 +115,7 @@ All endpoints return JSON except that the mock payment screen is a frontend rout
 | `GET` | `/api/orders/:id` | Order details and status history |
 | `PATCH` | `/api/orders/:id/status` | Seller/admin advances `placed` → `confirmed` → `out_for_delivery` → `delivered` |
 | `GET` | `/api/orders/:id/invoice` | Generate if needed and return invoice JSON |
+| `POST` | `/api/orders/:id/reorder` | Customer only, own orders: adds the order's items to the active cart (quantities merge; unavailable or out-of-stock items are skipped and reported). Returns `{ cart, added, skipped, partial }` |
 | `POST` | `/api/payments/mock/complete` | Persist mock `{ "checkoutReference": "...", "result": "success" }` or `"failed"` |
 | `POST` | `/api/orders/:id/reject` | Seller/admin rejects a placed or confirmed order `{ "reason": "..." }` and restocks it |
 | `POST` | `/api/orders/:id/prescription` | Customer attaches a new prescription `{ "prescriptionId": "RX-000002" }` after a rejection |
@@ -167,4 +168,18 @@ SQLite foreign keys and WAL mode are enabled on the server connection. Seed data
 
 ## Not implemented
 
-Real SSLCommerz integration, doctors, appointments, notifications, analytics exports, seller self-registration, and admin verification of pharmacies are intentionally out of scope. Rejecting an order does not refund a successful mock payment.
+Real SSLCommerz integration, prescriptions, doctors, appointments, notifications, analytics, admin verification, and seller dashboard APIs are intentionally out of scope. The seller order screen only uses the API needed to advance tracking status.
+
+
+## Reviews, Ratings and Complaints (F6)
+
+F6 adds customer reviews for products, pharmacies/sellers and approved doctor profiles, together with customer complaints and admin resolution/moderation.
+
+- Customer routes: `/feedback` for complaint tracking and doctor reviews; product detail pages show product and seller reviews.
+- Admin route: `/admin/complaints` for complaint resolution and review moderation.
+- API: `GET/POST /api/reviews`, `GET /api/reviews/mine`, `PATCH/DELETE /api/reviews/:id`, `PATCH /api/reviews/:id/moderation`.
+- Complaints: `GET/POST /api/complaints`, `PATCH /api/complaints/:id` (admin).
+- Doctor review targets: approved doctors from `GET /api/doctors`.
+- Database: migration `server/db/migrations/004_reviews_complaints.sql` creates `reviews` and `feedback_complaints`. Migrations run automatically on server startup; `npm run db:reset` recreates and seeds the local demo database.
+
+Reviews are unique per customer and target. A product or seller review is marked as a verified purchase only when the customer has a delivered order for that target. Doctor reviews are currently unverified because appointment records are not implemented in the current SQLite schema. Complaints are private to their submitting customer and admins; admins can set status and write a resolution.

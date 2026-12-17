@@ -9,14 +9,13 @@ const serverDirectory = path.basename(runtimeDirectory) === 'dist'
   ? path.dirname(runtimeDirectory)
   : runtimeDirectory;
 const schemaPath = path.join(serverDirectory, 'db/schema.sql');
+const migrationsDirectory = path.join(serverDirectory, 'db/migrations');
 const resolvedDbPath = path.resolve(config.dbPath);
 fs.mkdirSync(path.dirname(resolvedDbPath), { recursive: true });
 
 export const db = new Database(resolvedDbPath);
 db.pragma('foreign_keys = ON');
 db.pragma('journal_mode = WAL');
-
-const migrationsDirectory = path.join(serverDirectory, 'db/migrations');
 
 function addColumnIfMissing(table, column, definition) {
   const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((entry) => entry.name);

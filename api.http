@@ -270,3 +270,6 @@ Content-Type: application/json
 ### View a prescription file
 GET {{baseUrl}}/prescriptions/{{prescriptionId}}/file
 Cookie: {{sellerCookie}}
+### Reorder: copy a previous order's items into the cart (customer only)
+POST {{baseUrl}}/orders/{{orderId}}/reorder
+Cookie: {{customerCookie}}

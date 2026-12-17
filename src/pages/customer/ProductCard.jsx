@@ -1,6 +1,5 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Camera, Store, CheckCircle } from 'lucide-react';
+import { ShoppingCart, Camera, Store } from 'lucide-react';
 
 export default function ProductCard({ product }) {
   return (

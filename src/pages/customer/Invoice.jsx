@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Printer, Download } from 'lucide-react';
 import { api } from '../../services/api';
+import { formatDate } from '../../utils/dates';
 
 export default function Invoice() {
   const { id } = useParams();
@@ -69,7 +70,7 @@ export default function Invoice() {
           <div className="text-left md:text-right">
             <p className="text-sm text-slate-500">Invoice No.</p>
             <p className="text-xl font-bold text-slate-900">{order.invoiceNo}</p>
-            <p className="mt-1 text-sm text-slate-500">Issued on {new Date(order.issuedAt).toLocaleDateString()}</p>
+            <p className="mt-1 text-sm text-slate-500">Issued on {formatDate(order.issuedAt)}</p>
           </div>
         </div>
 

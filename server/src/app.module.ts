@@ -1,5 +1,7 @@
+
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+
 import { AuthController } from './controllers/auth.controller.js';
 import { CatalogueController } from './controllers/catalogue.controller.js';
 import { CartController } from './controllers/cart.controller.js';
@@ -16,6 +18,8 @@ import { AppointmentsController } from './controllers/appointments.controller.js
 import { DigitalPrescriptionsController } from './controllers/digitalPrescriptions.controller.js';
 import { RemindersController } from './controllers/reminders.controller.js';
 import { CampaignsController } from './controllers/campaigns.controller.js';
+import { ReviewsController, ComplaintsController } from './controllers/reviews.controller.js';
+import { PharmacyDiscoveryController } from './controllers/pharmacy-discovery.controller.js';
 import { AuthGuard, RolesGuard } from './security/auth.guards.js';
 
 @Module({
@@ -36,6 +40,9 @@ import { AuthGuard, RolesGuard } from './security/auth.guards.js';
     DigitalPrescriptionsController,
     RemindersController,
     CampaignsController,
+    ReviewsController,
+    ComplaintsController,
+    PharmacyDiscoveryController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

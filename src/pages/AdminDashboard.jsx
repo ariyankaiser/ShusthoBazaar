@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BarChart3, FileCheck, LayoutDashboard, Package, ShieldCheck, ShoppingCart, Users } from 'lucide-react';
+import { BarChart3, FileCheck, LayoutDashboard, MessageSquareWarning, Package, ShieldCheck, ShoppingCart, Users } from 'lucide-react';
 import { useAuth } from '../context/authState';
 import { useNavigate } from 'react-router-dom';
 
@@ -10,6 +10,7 @@ const links = [
   { label: 'Prescription queue', detail: 'See prescription reviews across every pharmacy.', to: '/seller/prescriptions', icon: FileCheck },
   { label: 'Analytics & reports', detail: 'Sales trends, conversion funnel, and CSV exports.', to: '/admin/analytics', icon: BarChart3 },
   { label: 'Verification & governance', detail: 'Verify sellers/doctors, manage coupons, and moderate reviews.', to: '/admin/manage', icon: ShieldCheck },
+  { label: 'Reviews & complaints', detail: 'Moderate customer reviews and investigate, respond to and resolve complaints.', to: '/admin/complaints', icon: MessageSquareWarning },
 ];
 
 export default function AdminDashboard() {
@@ -39,9 +40,9 @@ export default function AdminDashboard() {
         <h1 className="mt-2 text-3xl font-bold text-slate-900">Admin workspace</h1>
         <p className="mt-1 text-sm text-slate-500">Signed in as {user.name}</p>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
-          Explore the separate seller demo tools from one place. This prototype uses local browser storage and has no real user accounts.
+          Manage marketplace operations, customer feedback and complaint resolution from one place.
         </p>
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {links.map(({ label, detail, to, icon: Icon }) => (
             <Link key={to} to={to} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700">

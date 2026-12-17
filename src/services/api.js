@@ -82,9 +82,27 @@ export const api = {
     reject: (id, reason) => request(`/orders/${encodeURIComponent(id)}/reject`, json('POST', { reason })),
     resubmitPrescription: (id, prescriptionId) =>
       request(`/orders/${encodeURIComponent(id)}/prescription`, json('POST', { prescriptionId })),
+    reorder: (id) => request(`/orders/${encodeURIComponent(id)}/reorder`, json('POST', {})),
   },
   payments: {
     completeMock: (body) => request('/payments/mock/complete', json('POST', body)),
+  },
+  reviews: {
+    list: (targetType, targetId) => {
+      const query = new URLSearchParams({ targetType, targetId });
+      return request(`/reviews?${query}`);
+    },
+    mine: () => request('/reviews/mine'),
+    all: () => request('/reviews/admin/all'),
+    create: (body) => request('/reviews', json('POST', body)),
+    update: (id, body) => request(`/reviews/${encodeURIComponent(id)}`, json('PATCH', body)),
+    remove: (id) => request(`/reviews/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    moderate: (id, visible) => request(`/reviews/${encodeURIComponent(id)}/moderation`, json('PATCH', { visible })),
+  },
+  complaints: {
+    list: (status = '') => request(`/complaints${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+    create: (body) => request('/complaints', json('POST', body)),
+    update: (id, body) => request(`/complaints/${encodeURIComponent(id)}`, json('PATCH', body)),
   },
   seller: {
     stores: () => request('/seller/stores'),
