@@ -55,10 +55,51 @@ export function migrate() {
   // Incremental, idempotent upgrades for databases created by earlier versions.
   ensureDoctorRoleSupported();
   addColumnIfMissing('orders', 'rejection_reason', 'TEXT');
-  addColumnIfMissing('orders', 'digital_prescription_id', 'INTEGER');
+
+  // Feature 16: Targeted promo & bundle columns
+  addColumnIfMissing('coupons', 'seller_id', 'INTEGER REFERENCES sellers(id) ON DELETE CASCADE');
+  addColumnIfMissing('coupons', 'title', 'TEXT');
+  addColumnIfMissing('coupons', 'description', 'TEXT');
+  addColumnIfMissing('coupons', 'first_order_only', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('coupons', 'max_discount_amt', 'INTEGER');
+  addColumnIfMissing('coupons', 'usage_limit', 'INTEGER');
+  addColumnIfMissing('coupons', 'used_count', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('orders', 'bundle_discount_amt', 'INTEGER NOT NULL DEFAULT 0');
+
+  // Feature 18: Loyalty & referral columns on users, carts, orders
+  addColumnIfMissing('users', 'loyalty_points', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('users', 'referral_code', 'TEXT');
+  addColumnIfMissing('users', 'referred_by', 'INTEGER REFERENCES users(id)');
+  addColumnIfMissing('carts', 'points_to_redeem', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('orders', 'points_redeemed', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('orders', 'points_discount_amt', 'INTEGER NOT NULL DEFAULT 0');
+
   for (const file of fs.readdirSync(migrationsDirectory).filter((name) => name.endsWith('.sql')).sort()) {
     db.exec(fs.readFileSync(path.join(migrationsDirectory, file), 'utf8'));
   }
+
+  addColumnIfMissing('product_bundles', 'bundle_price', 'INTEGER');
+
+  // Locked cart & order bundle tables (supports multiple bundle quantities without item edits)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS cart_bundles (
+      cart_id INTEGER NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
+      bundle_id INTEGER NOT NULL REFERENCES product_bundles(id) ON DELETE CASCADE,
+      quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+      PRIMARY KEY (cart_id, bundle_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS order_bundles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      bundle_id INTEGER REFERENCES product_bundles(id) ON DELETE SET NULL,
+      bundle_name TEXT NOT NULL,
+      quantity INTEGER NOT NULL CHECK (quantity > 0),
+      original_unit_price INTEGER NOT NULL CHECK (original_unit_price >= 0),
+      bundle_unit_price INTEGER NOT NULL CHECK (bundle_unit_price >= 0)
+    );
+  `);
+  addColumnIfMissing('orders', 'digital_prescription_id', 'INTEGER');
   addColumnIfMissing('doctors', 'user_id', 'INTEGER REFERENCES users(id) ON DELETE CASCADE');
   addColumnIfMissing('doctors', 'degree', 'TEXT');
   addColumnIfMissing('doctors', 'bio', 'TEXT');

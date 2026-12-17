@@ -3,6 +3,7 @@ import { config } from '../../config/index.js';
 import { AppError } from '../middleware/errors.js';
 import { parseAddressId, publicSellerId } from '../utils/ids.js';
 import { mapProduct } from './catalogue.js';
+import { evaluateTargetedCoupon, mapBundle } from './marketing.service.js';
 import { calculateDistanceDeliveryFee } from './delivery.js';
 
 const cartIdForUser = db.prepare("SELECT id FROM carts WHERE user_id = ? AND status = 'active'");
@@ -36,15 +37,38 @@ function cartRows(cartId) {
   `).all(cartId);
 }
 
+function cartBundleRows(cartId) {
+  const rows = db.prepare(`
+    SELECT b.*, s.pharmacy_name AS seller_name, cb.quantity AS cart_quantity
+    FROM cart_bundles cb
+    JOIN product_bundles b ON b.id = cb.bundle_id
+    LEFT JOIN sellers s ON s.id = b.seller_id
+    WHERE cb.cart_id = ?
+    ORDER BY b.id
+  `).all(cartId);
+
+  return rows.map((row) => {
+    const mapped = mapBundle(row);
+    const maxStock = mapped.items.length > 0
+      ? Math.min(...mapped.items.map((item) => Math.floor(item.stock_qty / item.quantity)))
+      : 0;
+    return {
+      ...mapped,
+      quantity: row.cart_quantity,
+      maxQuantity: Math.max(0, maxStock),
+    };
+  });
+}
+
 function validCoupon(couponId) {
   if (!couponId) return null;
-  const coupon = db.prepare(`
-    SELECT id, code, discount_type, discount_value, min_order_amt, valid_from, valid_to
+  return db.prepare(`
+    SELECT id, code, title, seller_id, discount_type, discount_value,
+           min_order_amt, max_discount_amt, first_order_only, usage_limit, used_count,
+           valid_from, valid_to, is_active
     FROM coupons
-    WHERE id = ? AND is_active = 1
-      AND valid_from <= ? AND valid_to >= ?
-  `).get(couponId, new Date().toISOString(), new Date().toISOString());
-  return coupon || null;
+    WHERE id = ?
+  `).get(couponId) || null;
 }
 
 export function calculateDiscount(subtotal, coupon, allowBelowMinimum = false) {
@@ -55,14 +79,61 @@ export function calculateDiscount(subtotal, coupon, allowBelowMinimum = false) {
   return Math.min(subtotal, discount);
 }
 
+function buildEligibleCouponLines(rows, bundles) {
+  const lines = rows.map((row) => ({
+    seller_id: row.seller_id,
+    price: row.price,
+    quantity: row.quantity,
+  }));
+  for (const b of bundles) {
+    lines.push({
+      seller_id: b.seller_id,
+      price: Math.round(b.bundlePrice * 100),
+      quantity: b.quantity,
+    });
+  }
+  return lines;
+}
+
 export function getCart(userId, addressId = undefined) {
   const cartId = getOrCreateCartId(userId);
   const rows = cartRows(cartId);
+  const bundles = cartBundleRows(cartId);
+
   const items = rows.map((row) => ({ ...mapProduct(row), quantity: row.quantity }));
-  const subtotal = rows.reduce((sum, row) => sum + row.price * row.quantity, 0);
-  const couponId = db.prepare('SELECT coupon_id FROM carts WHERE id = ?').get(cartId).coupon_id;
-  const coupon = validCoupon(couponId);
-  const discount = calculateDiscount(subtotal, coupon);
+const itemsSubtotalPaisa = rows.reduce((sum, row) => sum + row.price * row.quantity, 0);
+  const bundlesOriginalPaisa = bundles.reduce((sum, b) => sum + Math.round(b.originalTotal * 100) * b.quantity, 0);
+  const bundlesSubtotalPaisa = bundles.reduce((sum, b) => sum + Math.round(b.bundlePrice * 100) * b.quantity, 0);
+  const bundleSavingsPaisa = Math.max(0, bundlesOriginalPaisa - bundlesSubtotalPaisa);
+
+  const subtotalPaisa = itemsSubtotalPaisa + bundlesSubtotalPaisa;
+
+  const cartMeta = db.prepare('SELECT coupon_id, points_to_redeem FROM carts WHERE id = ?').get(cartId);
+  const coupon = validCoupon(cartMeta?.coupon_id);
+  let discountPaisa = 0;
+  let activeCouponCode = null;
+  if (coupon && (rows.length > 0 || bundles.length > 0)) {
+    try {
+      discountPaisa = evaluateTargetedCoupon(userId, coupon, buildEligibleCouponLines(rows, bundles));
+      activeCouponCode = coupon.code;
+    } catch {
+      discountPaisa = 0;
+    }
+  }
+
+  // Loyalty points calculation (1 pt = BDT 1 = 100 paisa, capped to remaining product/bundle subtotal)
+  const userRow = db.prepare('SELECT loyalty_points FROM users WHERE id = ?').get(userId);
+  const loyaltyBalance = Math.max(0, Number(userRow?.loyalty_points || 0));
+  const maxRedeemablePoints = Math.min(
+    loyaltyBalance,
+    Math.floor(Math.max(0, subtotalPaisa - discountPaisa) / 100),
+  );
+  const rawRequestedPts = Math.max(0, Math.floor(Number(cartMeta?.points_to_redeem || 0)));
+  const pointsRedeemed = Math.min(rawRequestedPts, maxRedeemablePoints);
+  if (pointsRedeemed !== rawRequestedPts) {
+    db.prepare('UPDATE carts SET points_to_redeem = ? WHERE id = ?').run(pointsRedeemed, cartId);
+  }
+  const pointsDiscountPaisa = pointsRedeemed * 100;
 
   const sellers = new Map();
   for (const row of rows) {
@@ -72,6 +143,16 @@ export function getCart(userId, addressId = undefined) {
         sellerName: row.seller_name,
         latitude: row.seller_latitude,
         longitude: row.seller_longitude,
+      });
+    }
+  }
+  for (const b of bundles) {
+    if (b.seller_id && !sellers.has(b.seller_id)) {
+      sellers.set(b.seller_id, {
+        sellerId: b.seller_id,
+        sellerName: b.seller_name,
+        latitude: b.seller_latitude,
+        longitude: b.seller_longitude,
       });
     }
   }
@@ -109,19 +190,49 @@ export function getCart(userId, addressId = undefined) {
   } else {
     shippingFee = sellerCount * config.deliveryFee * 100;
   }
+  const shippingFeePaisa = shippingFee;
 
   return {
     items,
-    subtotal: subtotal / 100,
-    discount: discount / 100,
-    couponCode: coupon?.code || null,
+    bundles,
+    itemsSubtotal: itemsSubtotalPaisa / 100,
+    bundlesOriginalSubtotal: bundlesOriginalPaisa / 100,
+    bundlesSubtotal: bundlesSubtotalPaisa / 100,
+    bundleSavings: bundleSavingsPaisa / 100,
+    subtotal: subtotalPaisa / 100,
+    discount: discountPaisa / 100,
+    couponCode: activeCouponCode,
+    loyaltyBalance,
+    maxRedeemablePoints,
+    pointsRedeemed,
+    pointsDiscount: pointsDiscountPaisa / 100,
     sellerCount,
-    shippingFee: shippingFee / 100,
-    deliveryBreakdown,
-    distanceBased: Boolean(deliveryAddress),
-    totalItems: items.reduce((sum, item) => sum + item.quantity, 0),
-    total: (subtotal - discount + shippingFee) / 100,
+shippingFee: shippingFeePaisa / 100,
+  deliveryBreakdown,
+  distanceBased: Boolean(deliveryAddress),
+  totalItems: items.reduce((sum, item) => sum + item.quantity, 0) +
+    bundles.reduce((sum, b) => sum + b.quantity, 0),
+  total: Math.max(0, subtotalPaisa - discountPaisa - pointsDiscountPaisa + shippingFeePaisa) / 100,
   };
+}
+
+function assertCombinedStockAvailable(cartId, extraProductNeeds = new Map()) {
+  const needed = new Map(extraProductNeeds);
+  for (const row of cartRows(cartId)) {
+    needed.set(row.id, (needed.get(row.id) || 0) + row.quantity);
+  }
+  for (const b of cartBundleRows(cartId)) {
+    for (const item of b.items) {
+      needed.set(item.product_id, (needed.get(item.product_id) || 0) + item.quantity * b.quantity);
+    }
+  }
+  for (const [productId, totalQty] of needed.entries()) {
+    const product = db.prepare('SELECT name, stock_qty, is_active FROM products WHERE id = ?').get(productId);
+    if (!product || !product.is_active) throw new AppError(404, 'A medicine in your cart is unavailable.');
+    if (totalQty > product.stock_qty) {
+      throw new AppError(409, `Requested quantity for ${product.name} exceeds available stock (${product.stock_qty}).`);
+    }
+  }
 }
 
 export function addCartItem(userId, productId, quantity) {
@@ -135,7 +246,7 @@ export function addCartItem(userId, productId, quantity) {
     'SELECT quantity FROM cart_items WHERE cart_id = ? AND product_id = ?',
   ).get(cartId, productId);
   const newQuantity = (existing?.quantity || 0) + quantity;
-  if (newQuantity > product.stock_qty) throw new AppError(409, 'Requested quantity exceeds available stock.');
+  assertCombinedStockAvailable(cartId, new Map([[productId, quantity]]));
 
   db.prepare(`
     INSERT INTO cart_items (cart_id, product_id, quantity) VALUES (?, ?, ?)
@@ -148,11 +259,17 @@ export function updateCartItem(userId, productId, quantity) {
   const cartId = getOrCreateCartId(userId);
   const product = db.prepare('SELECT stock_qty, is_active FROM products WHERE id = ?').get(productId);
   if (!product?.is_active) throw new AppError(404, 'Product is unavailable.');
-  if (quantity > product.stock_qty) throw new AppError(409, 'Requested quantity exceeds available stock.');
-  const result = db.prepare(
+  const existing = db.prepare('SELECT quantity FROM cart_items WHERE cart_id = ? AND product_id = ?').get(cartId, productId);
+  if (!existing) throw new AppError(404, 'Cart item not found.');
+
+  const delta = quantity - existing.quantity;
+  if (delta > 0) {
+    assertCombinedStockAvailable(cartId, new Map([[productId, delta]]));
+  }
+
+  db.prepare(
     'UPDATE cart_items SET quantity = ? WHERE cart_id = ? AND product_id = ?',
   ).run(quantity, cartId, productId);
-  if (!result.changes) throw new AppError(404, 'Cart item not found.');
   db.prepare('UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(cartId);
 }
 
@@ -165,24 +282,73 @@ export function removeCartItem(userId, productId) {
   db.prepare('UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(cartId);
 }
 
+export function addCartBundle(userId, bundleId, quantity = 1) {
+  const cartId = getOrCreateCartId(userId);
+  const bundleRow = db.prepare('SELECT * FROM product_bundles WHERE id = ? AND is_active = 1').get(bundleId);
+  if (!bundleRow) throw new AppError(404, 'Bundle is unavailable.');
+  const mapped = mapBundle(bundleRow);
+
+  const extra = new Map();
+  for (const item of mapped.items) {
+    extra.set(item.product_id, (extra.get(item.product_id) || 0) + item.quantity * quantity);
+  }
+  assertCombinedStockAvailable(cartId, extra);
+
+  const existing = db.prepare('SELECT quantity FROM cart_bundles WHERE cart_id = ? AND bundle_id = ?').get(cartId, bundleId);
+  const newQty = (existing?.quantity || 0) + quantity;
+  db.prepare(`
+    INSERT INTO cart_bundles (cart_id, bundle_id, quantity) VALUES (?, ?, ?)
+    ON CONFLICT (cart_id, bundle_id) DO UPDATE SET quantity = excluded.quantity
+  `).run(cartId, bundleId, newQty);
+  db.prepare('UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(cartId);
+}
+
+export function updateCartBundle(userId, bundleId, quantity) {
+  const cartId = getOrCreateCartId(userId);
+  const existing = db.prepare('SELECT quantity FROM cart_bundles WHERE cart_id = ? AND bundle_id = ?').get(cartId, bundleId);
+  if (!existing) throw new AppError(404, 'Bundle not found in cart.');
+
+  const delta = quantity - existing.quantity;
+  if (delta > 0) {
+    const bundleRow = db.prepare('SELECT * FROM product_bundles WHERE id = ? AND is_active = 1').get(bundleId);
+    if (!bundleRow) throw new AppError(404, 'Bundle is no longer available.');
+    const mapped = mapBundle(bundleRow);
+    const extra = new Map();
+    for (const item of mapped.items) {
+      extra.set(item.product_id, (extra.get(item.product_id) || 0) + item.quantity * delta);
+    }
+    assertCombinedStockAvailable(cartId, extra);
+  }
+
+  db.prepare('UPDATE cart_bundles SET quantity = ? WHERE cart_id = ? AND bundle_id = ?').run(quantity, cartId, bundleId);
+  db.prepare('UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(cartId);
+}
+
+export function removeCartBundle(userId, bundleId) {
+  const cartId = getOrCreateCartId(userId);
+  const result = db.prepare('DELETE FROM cart_bundles WHERE cart_id = ? AND bundle_id = ?').run(cartId, bundleId);
+  if (!result.changes) throw new AppError(404, 'Bundle not found in cart.');
+  db.prepare('UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(cartId);
+}
+
 export function applyCartCoupon(userId, code) {
   const cartId = getOrCreateCartId(userId);
   const coupon = db.prepare(`
-    SELECT id, code, discount_type, discount_value, min_order_amt, valid_from, valid_to
+    SELECT id, code, title, seller_id, discount_type, discount_value,
+           min_order_amt, max_discount_amt, first_order_only, usage_limit, used_count,
+           valid_from, valid_to, is_active
     FROM coupons
-    WHERE upper(code) = upper(?) AND is_active = 1
-      AND valid_from <= ? AND valid_to >= ?
-  `).get(code, new Date().toISOString(), new Date().toISOString());
+    WHERE upper(code) = upper(?)
+  `).get(code);
   if (!coupon) throw new AppError(404, 'Coupon is invalid or expired.');
 
-  const subtotal = db.prepare(`
-    SELECT COALESCE(SUM(p.price * ci.quantity), 0) AS subtotal
-    FROM cart_items ci JOIN products p ON p.id = ci.product_id
-    WHERE ci.cart_id = ?
-  `).get(cartId).subtotal;
-  if (subtotal < coupon.min_order_amt) {
-    throw new AppError(422, 'Cart subtotal does not meet the coupon minimum.');
+  const rows = cartRows(cartId);
+  const bundles = cartBundleRows(cartId);
+  if (rows.length === 0 && bundles.length === 0) {
+    throw new AppError(422, 'Add items or a bundle to your cart before applying a promo code.');
   }
+  evaluateTargetedCoupon(userId, coupon, buildEligibleCouponLines(rows, bundles));
+
   db.prepare('UPDATE carts SET coupon_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
     .run(coupon.id, cartId);
 }
@@ -197,7 +363,8 @@ export function clearCartItems(userId) {
   const cartId = getOrCreateCartId(userId);
   const clear = db.transaction(() => {
     db.prepare('DELETE FROM cart_items WHERE cart_id = ?').run(cartId);
-    db.prepare('UPDATE carts SET coupon_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(cartId);
+    db.prepare('DELETE FROM cart_bundles WHERE cart_id = ?').run(cartId);
+    db.prepare('UPDATE carts SET coupon_id = NULL, points_to_redeem = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(cartId);
   });
   clear();
 }

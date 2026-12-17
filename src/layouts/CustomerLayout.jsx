@@ -204,6 +204,16 @@ export default function CustomerLayout() {
                 Nearby Pharmacies
               </NavLink>
 
+              <NavLink to="/bundles" className={navLinkClass}>
+                Bundles
+              </NavLink>
+
+              {user && (
+                <NavLink to="/rewards" className={navLinkClass}>
+                  Rewards
+                </NavLink>
+              )}
+
               <NavLink to="/doctors" className={navLinkClass}>
                 Doctors
               </NavLink>
@@ -328,19 +338,27 @@ export default function CustomerLayout() {
 
                 <li>
                   <Link
-                    to="/cart"
+                    to="/bundles"
                     className="hover:text-teal-700 transition-colors"
                   >
-                    Shopping Cart & Refills
+                    Care & Wellness Bundles
                   </Link>
                 </li>
 
                 <li>
                   <Link
-                    to="/checkout"
+                    to="/rewards"
                     className="hover:text-teal-700 transition-colors"
                   >
-                    Secure Checkout Flow
+                    Loyalty Rewards & Promos
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/cart"
+                    className="hover:text-teal-700 transition-colors"
+                  >
+                    Shopping Cart & Refills
                   </Link>
                 </li>
 

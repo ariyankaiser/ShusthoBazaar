@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Boxes, FileCheck, PackageCheck, ShoppingCart, Wallet } from 'lucide-react';
+import { Boxes, FileCheck, PackageCheck, ShoppingCart, Tag, Wallet, Layers } from 'lucide-react';
 import { useAuth } from '../../context/authState';
 import { api } from '../../services/api';
 import StorePicker from '../../components/seller/StorePicker';
@@ -39,6 +39,8 @@ export default function SellerDashboard() {
   const cards = metrics ? [
     { label: 'Earnings (paid)', value: taka(metrics.earnings), detail: `${taka(metrics.pendingEarnings)} awaiting payment`, icon: Wallet },
     { label: 'Total orders', value: metrics.totalOrders, detail: `${metrics.deliveredOrders} delivered · ${metrics.rejectedOrders} rejected`, icon: ShoppingCart },
+    { label: 'Coupon savings given', value: taka(metrics.couponSavings || 0), detail: 'Total customer revenue saved via promo codes', icon: Tag },
+    { label: 'Bundle savings given', value: taka(metrics.bundleSavings || 0), detail: 'Total customer revenue saved via bundles', icon: Layers },
     { label: 'Open orders', value: metrics.openOrders, detail: `${metrics.newOrders} new · ${metrics.awaitingPrescription} awaiting Rx check`, icon: PackageCheck },
     { label: 'Low stock', value: metrics.lowStockProducts, detail: `${metrics.activeProducts} of ${metrics.totalProducts} products listed`, icon: Boxes },
   ] : [];
@@ -62,7 +64,7 @@ export default function SellerDashboard() {
 
       {data && (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {cards.map(({ label, value, detail, icon: Icon }) => (
               <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div className="flex items-center justify-between">

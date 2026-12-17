@@ -21,6 +21,7 @@ import { CampaignsController } from './controllers/campaigns.controller.js';
 import { ReviewsController, ComplaintsController } from './controllers/reviews.controller.js';
 import { PharmacyDiscoveryController } from './controllers/pharmacy-discovery.controller.js';
 import { AuthGuard, RolesGuard } from './security/auth.guards.js';
+import { MarketingController } from './controllers/marketing.controller.js';
 
 @Module({
   controllers: [
@@ -35,6 +36,7 @@ import { AuthGuard, RolesGuard } from './security/auth.guards.js';
     PrescriptionsController,
     AnalyticsController,
     AdminController,
+    MarketingController,
     DoctorsController,
     AppointmentsController,
     DigitalPrescriptionsController,

@@ -8,6 +8,7 @@ import Home from '../pages/customer/Home';
 import ProductCatalog from '../pages/customer/ProductCatalog';
 import ProductDetails from '../pages/customer/ProductDetails';
 import NearbyPharmacies from '../pages/customer/NearbyPharmacies';
+import Bundles from '../pages/customer/Bundles';
 import Cart from '../pages/customer/Cart';
 import Checkout from '../pages/customer/Checkout';
 import OrderTracking from '../pages/customer/OrderTracking';
@@ -27,6 +28,8 @@ import ProtectedRoute from './ProtectedRoute';
 
 import AnalyticsReports from '../pages/admin/AnalyticsReports';
 import AdminControlPanel from '../pages/admin/AdminControlPanel';
+import RewardsAndDeals from '../pages/customer/RewardsAndDeals';
+import MarketingPromos from '../pages/seller/MarketingPromos';
 
 import DoctorsDirectory from '../pages/customer/DoctorsDirectory';
 import AppointmentsPage from '../pages/customer/AppointmentsPage';
@@ -52,6 +55,7 @@ export default function AppRoutes() {
           <Route path="/products" element={<ProductCatalog />} />
           <Route path="/products/:id" element={<ProductDetails />} />
           <Route path="/pharmacies/nearby" element={<NearbyPharmacies />} />
+          <Route path="/bundles" element={<Bundles />} />
           <Route path="/doctors" element={<DoctorsDirectory />} />
           <Route path="/campaigns" element={<CampaignsPage />} />
           <Route path="/appointments" element={<ProtectedRoute allowedRoles={['customer']}><AppointmentsPage /></ProtectedRoute>} />
@@ -62,6 +66,7 @@ export default function AppRoutes() {
           <Route path="/orders" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><OrderHistory /></ProtectedRoute>} />
           <Route path="/orders/:id" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><OrderTracking /></ProtectedRoute>} />
           <Route path="/orders/:id/invoice" element={<ProtectedRoute allowedRoles={['customer', 'admin']}><Invoice /></ProtectedRoute>} />
+          <Route path="/rewards" element={<ProtectedRoute allowedRoles={['customer']}><RewardsAndDeals /></ProtectedRoute>} />
           <Route path="/payment" element={<ProtectedRoute allowedRoles={['customer']}><PaymentSandbox /></ProtectedRoute>} />
           <Route path="/feedback" element={<ProtectedRoute allowedRoles={['customer']}><FeedbackCenter /></ProtectedRoute>} />
         </Route>
@@ -80,6 +85,7 @@ export default function AppRoutes() {
             path="/seller/prescriptions"
             element={<PrescriptionVerification />}
           />
+          <Route path="/seller/promotions" element={<MarketingPromos />} />
         </Route>
       </Routes>
     </BrowserRouter>
