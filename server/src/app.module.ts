@@ -19,7 +19,9 @@ import { DigitalPrescriptionsController } from './controllers/digitalPrescriptio
 import { RemindersController } from './controllers/reminders.controller.js';
 import { CampaignsController } from './controllers/campaigns.controller.js';
 import { ReviewsController, ComplaintsController } from './controllers/reviews.controller.js';
-import { PharmacyDiscoveryController } from './controllers/pharmacy-discovery.controller.js';
+import { PharmaciesController } from './controllers/pharmacies.controller.js';
+import { BroadcastsController } from './controllers/broadcasts.controller.js';
+import { DonationsController } from './controllers/donations.controller.js';
 import { AuthGuard, RolesGuard } from './security/auth.guards.js';
 import { MarketingController } from './controllers/marketing.controller.js';
 
@@ -44,7 +46,9 @@ import { MarketingController } from './controllers/marketing.controller.js';
     CampaignsController,
     ReviewsController,
     ComplaintsController,
-    PharmacyDiscoveryController,
+    PharmaciesController,
+    BroadcastsController,
+    DonationsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

@@ -193,4 +193,30 @@ export const api = {
     },
     create: (body) => request('/campaigns', json('POST', body)),
   },
+  pharmacies: {
+    nearby: (params) => request(withQuery('/pharmacies/nearby', params)),
+    get: (id, params) => request(withQuery(`/pharmacies/${encodeURIComponent(id)}`, params)),
+  },
+  broadcasts: {
+    create: (body) => request('/broadcasts', json('POST', body)),
+    mine: () => request('/broadcasts/mine'),
+    acceptQuote: (id, quoteId) =>
+      request(`/broadcasts/${encodeURIComponent(id)}/quotes/${encodeURIComponent(quoteId)}/accept`, json('POST', {})),
+    cancel: (id) => request(`/broadcasts/${encodeURIComponent(id)}/cancel`, json('PATCH', {})),
+    sellerInbox: (params) => request(withQuery('/broadcasts/seller/inbox', params)),
+    submitQuote: (id, body) => request(`/broadcasts/${encodeURIComponent(id)}/quote`, json('POST', body)),
+  },
+  donations: {
+    campaignDetail: (campaignId) => request(`/donations/campaigns/${encodeURIComponent(campaignId)}`),
+    donate: (campaignId, body) => request(`/donations/campaigns/${encodeURIComponent(campaignId)}`, json('POST', body)),
+    mine: () => request('/donations/mine'),
+    addProof: (campaignId, { title, updateText, spentAmount, file }) => {
+      const form = new FormData();
+      form.append('title', title);
+      form.append('updateText', updateText);
+      form.append('spentAmount', String(spentAmount || 0));
+      if (file) form.append('file', file);
+      return request(`/donations/campaigns/${encodeURIComponent(campaignId)}/proofs`, { method: 'POST', body: form });
+    },
+  },
 };

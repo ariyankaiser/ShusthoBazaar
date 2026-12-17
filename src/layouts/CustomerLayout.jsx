@@ -200,7 +200,7 @@ export default function CustomerLayout() {
               </NavLink>
 
               {/* NEW: Nearby Pharmacies */}
-              <NavLink to="/pharmacies/nearby" className={navLinkClass}>
+              <NavLink to="/pharmacies" className={navLinkClass}>
                 Nearby Pharmacies
               </NavLink>
 
@@ -238,6 +238,9 @@ export default function CustomerLayout() {
 
               {user?.role === 'customer' && (
                 <>
+                  <NavLink to="/urgent-broadcast" className={navLinkClass}>
+                    Urgent Rx
+                  </NavLink>
                   <NavLink to="/appointments" className={navLinkClass}>
                     Appointments
                   </NavLink>

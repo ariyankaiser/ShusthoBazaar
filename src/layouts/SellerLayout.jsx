@@ -7,7 +7,8 @@ import {
   Tag,
   LogOut, 
   Bell, 
-  ExternalLink 
+  ExternalLink,
+  Radio
 } from 'lucide-react';
 import { useAuth } from '../context/authState';
 
@@ -62,6 +63,12 @@ export default function SellerLayout() {
                 className={({ isActive }) => `flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors ${isActive ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
               >
                 <Tag className="w-5 h-5" /> Promotions & Bundles
+              </NavLink>
+              <NavLink 
+                to="/seller/broadcasts" 
+                className={({isActive}) => `flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors ${isActive ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+              >
+                <Radio className="w-5 h-5" /> Urgent Broadcasts
               </NavLink>
             </nav>
           </div>
