@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { LayoutDashboard, Package, ShoppingCart, Users } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, Users, MessageSquareWarning } from 'lucide-react';
 import { useAuth } from '../context/authState';
 import { useNavigate } from 'react-router-dom';
 
@@ -7,6 +7,7 @@ const links = [
   { label: 'Seller overview', detail: 'View marketplace activity and seller metrics.', to: '/seller/dashboard', icon: LayoutDashboard },
   { label: 'Product catalogue', detail: 'Review and maintain the demo medicine inventory.', to: '/seller/products', icon: Package },
   { label: 'Order operations', detail: 'Review incoming customer orders and their status.', to: '/seller/orders', icon: ShoppingCart },
+  { label: 'Reviews & complaints', detail: 'Moderate customer reviews and investigate, respond to and resolve complaints.', to: '/admin/complaints', icon: MessageSquareWarning },
 ];
 
 export default function AdminDashboard() {
@@ -36,9 +37,9 @@ export default function AdminDashboard() {
         <h1 className="mt-2 text-3xl font-bold text-slate-900">Admin workspace</h1>
         <p className="mt-1 text-sm text-slate-500">Signed in as {user.name}</p>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
-          Explore the separate seller demo tools from one place. This prototype uses local browser storage and has no real user accounts.
+          Manage marketplace operations, customer feedback and complaint resolution from one place.
         </p>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {links.map(({ label, detail, to, icon: Icon }) => (
             <Link key={to} to={to} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700">

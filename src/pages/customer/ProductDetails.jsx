@@ -4,6 +4,7 @@ import { ShoppingCart, Store, ShieldCheck, ArrowLeft, Camera, Check } from 'luci
 import { useCart } from '../../context/cartState';
 import { useProducts } from '../../context/productState';
 import { useAuth } from '../../context/authState';
+import ReviewPanel from '../../components/customer/ReviewPanel';
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -123,6 +124,11 @@ export default function ProductDetails() {
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        <ReviewPanel targetType="product" targetId={product.id} title="Product reviews" />
+        <ReviewPanel targetType="seller" targetId={product.sellerId} title={`Reviews for ${product.sellerName}`} />
       </div>
     </div>
   );

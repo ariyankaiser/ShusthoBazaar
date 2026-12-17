@@ -92,6 +92,13 @@ function seed() {
       90.3760,
     ).lastInsertRowid);
 
+    // A demo doctor profile lets the F6 review workflow demonstrate doctor ratings.
+    db.prepare(`
+      INSERT INTO doctors
+        (full_name, specialty, bmdc_reg_no, experience_years, consultation_fee, status)
+      VALUES (?, ?, ?, ?, ?, 'approved')
+    `).run('Dr. Farzana Rahman', 'General Medicine', 'DEMO-BMDC-0001', 8, 80000);
+
     const categoryIds = new Map();
     for (const category of categories) {
       categoryIds.set(category, Number(insertCategory.run(category).lastInsertRowid));
@@ -110,6 +117,25 @@ function seed() {
       ).lastInsertRowid);
       insertImage.run(productId, image);
     }
+
+    const firstProductId = Number(db.prepare('SELECT id FROM products ORDER BY id LIMIT 1').get().id);
+    db.prepare(`
+      INSERT INTO reviews (customer_id, target_type, product_id, rating, comment, is_verified)
+      VALUES (?, 'product', ?, 5, ?, 1)
+    `).run(userIds.get('customer'), firstProductId, 'Good packaging and arrived as expected. Demo review.');
+    db.prepare(`
+      INSERT INTO reviews (customer_id, target_type, seller_id, rating, comment, is_verified)
+      VALUES (?, 'seller', ?, 5, ?, 1)
+    `).run(userIds.get('customer'), sellerId, 'Helpful pharmacy and quick order handling. Demo review.');
+    db.prepare(`
+      INSERT INTO reviews (customer_id, target_type, doctor_id, rating, comment)
+      VALUES (?, 'doctor', 1, ?, ?)
+    `).run(userIds.get('customer'), 4, 'Professional and clear consultation. Demo review.');
+
+    db.prepare(`
+      INSERT INTO complaints (customer_id, subject, description, category, status)
+      VALUES (?, ?, ?, 'delivery', 'open')
+    `).run(userIds.get('customer'), 'Demo delivery complaint', 'This is a sample complaint to demonstrate the admin resolution workflow.');
 
     const now = new Date();
     const validFrom = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();

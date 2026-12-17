@@ -68,6 +68,12 @@ export function CartProvider({ children }) {
     setSavedCart(await api.cart.removeCoupon());
   }, []);
 
+  const reorderFromOrder = useCallback(async (orderId) => {
+    const result = await api.orders.reorder(orderId);
+    setSavedCart(result.cart);
+    return result;
+  }, []);
+
   const clearCart = useCallback(async () => {
     if (user?.role === 'customer') setSavedCart(await api.cart.clear());
   }, [user?.role]);
@@ -81,6 +87,7 @@ export function CartProvider({ children }) {
     applyCoupon,
     removeCoupon,
     clearCart,
+    reorderFromOrder,
     refreshCart,
     loading,
     error,
@@ -90,7 +97,7 @@ export function CartProvider({ children }) {
     shippingFee: cart.shippingFee,
     total: cart.total,
     totalItems: cart.totalItems,
-  }), [cart, addToCart, removeFromCart, updateQuantity, applyCoupon, removeCoupon, clearCart, refreshCart, loading, error]);
+  }), [cart, addToCart, removeFromCart, updateQuantity, applyCoupon, removeCoupon, clearCart, reorderFromOrder, refreshCart, loading, error]);
 
   return (
     <CartContext.Provider value={value}>{children}</CartContext.Provider>

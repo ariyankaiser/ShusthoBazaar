@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ClipboardList, PackageCheck } from 'lucide-react';
 import { api } from '../../services/api';
+import { formatDateTime } from '../../utils/dates';
+import ReorderButton from '../../components/customer/ReorderButton';
 
 function getStatusStyle(status) {
   if (status === 'Delivered') return 'bg-emerald-100 text-emerald-700';
@@ -62,7 +64,7 @@ export default function OrderHistory() {
                       <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${getStatusStyle(status)}`}>{status}</span>
                     </div>
                     <p className="mt-1 text-xs text-slate-500">
-                      Placed {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'date unavailable'}
+                      Placed {formatDateTime(order.createdAt, 'date unavailable')}
                     </p>
                     <p className="mt-3 text-sm text-slate-700">
                       {itemSummary || 'Order items'}{extraItems > 0 ? `, +${extraItems} more` : ''}
@@ -83,6 +85,7 @@ export default function OrderHistory() {
                   <Link to={`/orders/${order.id}/invoice`} className="inline-flex items-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     View invoice
                   </Link>
+                  <ReorderButton orderId={order.id} />
                 </div>
               </article>
             );

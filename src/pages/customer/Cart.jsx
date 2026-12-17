@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
-import { Trash2, ShoppingBag, ArrowRight, Truck } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Trash2, ShoppingBag, ArrowRight, Truck, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useCart } from '../../context/cartState';
 
@@ -19,6 +19,7 @@ export default function Cart() {
     loading,
     error: cartError,
   } = useCart();
+  const reorderNotice = useLocation().state?.reorderNotice;
   const [couponInput, setCouponInput] = useState('');
   const [error, setError] = useState('');
 
@@ -59,6 +60,36 @@ export default function Cart() {
     <div className="max-w-7xl mx-auto px-4 py-8">
       <h1 className="text-3xl font-bold text-slate-900 mb-2">Shopping Cart</h1>
       <p className="text-sm text-slate-600 mb-8">Review your selected medicines and cold-chain dispatch items.</p>
+
+      {reorderNotice && (
+        <div role="status" className="mb-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+          <p className="flex items-center gap-2 font-semibold">
+            <RotateCcw className="h-4 w-4" />
+            Items from order {reorderNotice.orderId} were added to your cart.
+          </p>
+          {reorderNotice.partial && (
+            <ul className="mt-2 list-disc pl-6 text-amber-800">
+              {reorderNotice.added.filter((item) => item.quantity < item.requested).map((item) => (
+                <li key={item.productId}>{item.name}: only {item.quantity} of {item.requested} added (limited stock).</li>
+              ))}
+            </ul>
+          )}
+          {reorderNotice.skipped.length > 0 && (
+            <ul className="mt-2 list-disc pl-6 text-rose-700">
+              {reorderNotice.skipped.map((item) => (
+                <li key={item.productId}>
+                  {item.name} was not added: {{
+                    unavailable: 'no longer sold',
+                    out_of_stock: 'out of stock',
+                    cart_limit_reached: 'your cart already holds all the available stock',
+                  }[item.reason]}.
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-teal-800">Prices shown are today&apos;s prices and may differ from your earlier order.</p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 flex flex-col gap-4">

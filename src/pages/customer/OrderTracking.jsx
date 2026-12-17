@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, Clock3, MapPin, PackageCheck, Truck } from 'lucide-react';
+import { CheckCircle2, Clock3, MapPin, PackageCheck, Truck, XCircle } from 'lucide-react';
 import { api } from '../../services/api';
+import { formatDateTime } from '../../utils/dates';
+import ReorderButton from '../../components/customer/ReorderButton';
 
 const steps = [
   { key: 'Placed', label: 'Placed', icon: Clock3 },
@@ -9,6 +11,9 @@ const steps = [
   { key: 'Out for Delivery', label: 'Out for Delivery', icon: Truck },
   { key: 'Delivered', label: 'Delivered', icon: PackageCheck },
 ];
+
+const TERMINAL_STATUSES = new Set(['Delivered', 'Rejected', 'Cancelled']);
+const REFRESH_MS = 15000;
 
 export default function OrderTracking() {
   const { id } = useParams();
@@ -22,6 +27,16 @@ export default function OrderTracking() {
       .catch((requestError) => setError(requestError.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Live tracking: keep refreshing until the order reaches a final state.
+  const currentStatus = order?.status;
+  useEffect(() => {
+    if (!currentStatus || TERMINAL_STATUSES.has(currentStatus)) return undefined;
+    const timer = setInterval(() => {
+      api.orders.get(id).then(setOrder).catch(() => {});
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [id, currentStatus]);
 
   if (loading) {
     return <p role="status" className="p-12 text-center text-sm text-slate-600">Loading order…</p>;
@@ -42,7 +57,9 @@ export default function OrderTracking() {
     : [order.address?.street, order.address?.city, order.address?.postalCode].filter(Boolean).join(', ');
 
   const completedStatuses = new Set(order.statusHistory.map((entry) => entry.status));
-  const isRejected = order.status === 'Rejected';
+  const isRejected = order.status === 'Rejected' || order.status === 'Cancelled';
+  const stepTimes = Object.fromEntries(order.statusHistory.map((entry) => [entry.status, entry.changedAt]));
+  const finalEntry = order.statusHistory[order.statusHistory.length - 1];
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
       <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -50,9 +67,12 @@ export default function OrderTracking() {
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">Order tracking</p>
           <h1 className="text-3xl font-bold text-slate-900">Order {order.id}</h1>
         </div>
-        <Link to={`/orders/${order.id}/invoice`} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-slate-300">
-          Download invoice
-        </Link>
+        <div className="flex flex-wrap items-start gap-3">
+          <ReorderButton orderId={order.id} variant="primary" />
+          <Link to={`/orders/${order.id}/invoice`} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-slate-300">
+            Download invoice
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
@@ -70,6 +90,9 @@ export default function OrderTracking() {
                   <div>
                     <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Step {index + 1}</p>
                     <p className={`text-sm font-semibold ${active ? 'text-slate-900' : 'text-slate-500'}`}>{step.label}</p>
+                    {active && stepTimes[step.key] && (
+                      <p className="text-[11px] text-slate-400">{formatDateTime(stepTimes[step.key], '')}</p>
+                    )}
                   </div>
                 </div>
               );
@@ -86,8 +109,22 @@ export default function OrderTracking() {
                 {order.paymentStatus}
               </div>
             </div>
-            <p className="mt-4 text-sm text-slate-600">Estimated delivery: 12:30 PM today</p>
-              {error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
+            {isRejected ? (
+              <p role="status" className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                This order was {order.status.toLowerCase()} by the pharmacy
+                {finalEntry ? ` on ${formatDateTime(finalEntry.changedAt, '')}` : ''}. You can reorder the items if you still need them.
+              </p>
+            ) : order.status === 'Delivered' ? (
+              <p className="mt-4 text-sm text-slate-600">
+                Delivered{finalEntry ? ` on ${formatDateTime(finalEntry.changedAt, '')}` : ''}.
+              </p>
+            ) : (
+              <p className="mt-4 text-sm text-slate-600">
+                Status updates automatically while you keep this page open.
+              </p>
+            )}
+            {error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
             {order.payment.status === 'failed' && order.payment.method === 'mock' && (
               <Link to={`/payment?checkoutReference=${encodeURIComponent(order.payment.checkoutReference)}`} className="mt-4 inline-flex rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white">
                 Retry mock payment
@@ -131,7 +168,7 @@ export default function OrderTracking() {
               </div>
               <div>
                 <p className="font-semibold text-slate-900">Placed on</p>
-                <p>{new Date(order.createdAt).toLocaleString()}</p>
+                <p>{formatDateTime(order.createdAt)}</p>
               </div>
             </div>
           </div>

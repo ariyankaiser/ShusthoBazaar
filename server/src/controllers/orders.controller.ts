@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
 import { z } from 'zod';
 import {
   advanceOrderStatus,
@@ -6,6 +6,7 @@ import {
   getAuthorizedOrder,
   listOrders,
 } from '../services/orderOperations.js';
+import { reorderOrder } from '../services/reorder.js';
 import { parseOrderId } from '../utils/ids.js';
 import { AuthenticatedRequest, Roles } from '../security/auth.guards.js';
 import { parseInput } from '../common/validation.js';
@@ -36,6 +37,13 @@ export class OrdersController {
   @Get(':id/invoice')
   invoice(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
     return getAuthorizedInvoice(parseOrderId(id), request.auth!);
+  }
+
+  @Post(':id/reorder')
+  @Roles('customer')
+  @HttpCode(200)
+  reorder(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    return reorderOrder(parseOrderId(id), request.auth!);
   }
 
   @Get(':id')
