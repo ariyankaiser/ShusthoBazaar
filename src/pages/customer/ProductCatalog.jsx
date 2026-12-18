@@ -10,8 +10,11 @@ export default function ProductCatalog() {
   const searchQuery = searchParams.get('search') || '';
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [sortOrder, setSortOrder] = useState('featured');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const invalidRange = minPrice !== '' && maxPrice !== '' && Number(minPrice) > Number(maxPrice);
 
-  // Filter products based on search and category
+  // Filter products based on search, category and price range
   const filteredProducts = products.filter((product) => product.isAvailable && product.stock > 0).filter((product) => {
     const matchesSearch = 
       product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -20,7 +23,11 @@ export default function ProductCatalog() {
     const matchesCategory = 
       selectedCategory === 'All' || product.category.toLowerCase().includes(selectedCategory.toLowerCase());
 
-    return matchesSearch && matchesCategory;
+    const matchesPrice =
+      (minPrice === '' || product.price >= Number(minPrice)) &&
+      (maxPrice === '' || product.price <= Number(maxPrice));
+
+    return matchesSearch && matchesCategory && matchesPrice;
   }).sort((a, b) => {
     if (sortOrder === 'price-low') return a.price - b.price;
     if (sortOrder === 'price-high') return b.price - a.price;
@@ -82,6 +89,38 @@ export default function ProductCatalog() {
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-600">{filteredProducts.length} medicines available</p>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+          <span className="font-medium">Price (৳)</span>
+          <label className="flex items-center gap-2">
+            Min
+            <input
+              type="number"
+              min="0"
+              inputMode="numeric"
+              placeholder="0"
+              value={minPrice}
+              onChange={(event) => setMinPrice(event.target.value)}
+              className="w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-800 outline-none focus:border-teal-600"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            Max
+            <input
+              type="number"
+              min="0"
+              inputMode="numeric"
+              placeholder="Any"
+              value={maxPrice}
+              onChange={(event) => setMaxPrice(event.target.value)}
+              className="w-24 rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-800 outline-none focus:border-teal-600"
+            />
+          </label>
+          {(minPrice !== '' || maxPrice !== '') && (
+            <button type="button" onClick={() => { setMinPrice(''); setMaxPrice(''); }} className="font-semibold text-teal-700 hover:underline">
+              Clear
+            </button>
+          )}
+        </div>
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Sort by
           <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 font-medium text-slate-800 outline-none focus:border-teal-600">
@@ -91,6 +130,10 @@ export default function ProductCatalog() {
           </select>
         </label>
       </div>
+
+      {invalidRange && (
+        <p role="alert" className="mb-4 text-sm text-rose-700">Minimum price is higher than maximum price.</p>
+      )}
 
       {/* Product Grid */}
       {error ? (
