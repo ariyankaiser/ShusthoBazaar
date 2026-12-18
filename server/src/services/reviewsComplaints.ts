@@ -318,3 +318,28 @@ export function updateComplaint(complaintId: string, adminId: number, input: any
   `).run(input.status, input.adminResolution.trim(), adminId, resolvedAt, id);
   return getComplaint(id, undefined, true);
 }
+
+// Admin-added doctor profile (F6). Email is required by the doctors table, so a
+// placeholder is derived from the BMDC number; such profiles have no login.
+export function createDoctorProfile(input: {
+  fullName: string;
+  specialty: string;
+  bmdcRegistrationNo: string;
+  experienceYears: number;
+  consultationFee: number;
+}) {
+  const bmdc = input.bmdcRegistrationNo.trim();
+  const email = `${bmdc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}@profiles.shusthobazaar.local`;
+  try {
+    const result = db.prepare(`
+      INSERT INTO doctors (full_name, email, specialty, bmdc_reg_no, experience_years, consultation_fee, status)
+      VALUES (?, ?, ?, ?, ?, ?, 'approved')
+    `).run(input.fullName.trim(), email, input.specialty.trim(), bmdc, input.experienceYears, Math.round(input.consultationFee * 100));
+    return { ...input, id: doctorPublicId(Number(result.lastInsertRowid)), status: 'approved' };
+  } catch (error: any) {
+    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+      throw new AppError(409, 'A doctor profile with this BMDC registration number already exists.');
+    }
+    throw error;
+  }
+}

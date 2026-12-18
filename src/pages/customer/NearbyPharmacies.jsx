@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Store,
 } from 'lucide-react';
+import PharmacyClickMap from '../../components/customer/PharmacyClickMap';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/authState';
 import { useAddresses } from '../../context/addressState';
@@ -23,7 +24,7 @@ const AREA_PRESETS = [
   { id: 'gulshan2', label: 'Gulshan 2, Dhaka', lat: 23.7925, lng: 90.4078 },
 ];
 
-const RADIUS_OPTIONS = [1, 2, 3, 5, 10, 20];
+const RADIUS_OPTIONS = [1, 2, 3, 5, 10, 20, 50];
 
 function projectPin(originLat, originLng, targetLat, targetLng, radiusKm) {
   const maxR = Math.max(radiusKm, 1);
@@ -235,6 +236,15 @@ export default function NearbyPharmacies() {
           {error}
         </p>
       )}
+
+      <PharmacyClickMap
+        center={coords}
+        radiusKm={radiusKm}
+        pharmacies={pharmacies}
+        selectedId={selectedPharmacy?.id}
+        onSelect={setSelectedId}
+        onPick={(lat, lng) => setCoords({ lat, lng, label: `Map point (${lat}, ${lng})` })}
+      />
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Interactive Walking-Radius Map View */}

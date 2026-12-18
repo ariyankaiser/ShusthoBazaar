@@ -153,6 +153,13 @@ function seed() {
       insertImage.run(productId, image);
     }
 
+    // F6 demo doctor profile for the review workflow.
+    db.prepare(`
+      INSERT OR IGNORE INTO doctors
+        (full_name, email, specialty, bmdc_reg_no, experience_years, consultation_fee, status)
+      VALUES (?, ?, ?, ?, ?, ?, 'approved')
+    `).run('Dr. Farzana Rahman', 'dr.farzana@shusthobazaar.demo', 'General Medicine', 'DEMO-BMDC-0001', 8, 80000);
+
     const customerUserId = userIds.get('customer@shusthobazaar.demo');
     const reviewSellerId = pharmacies[0].id;
     const firstProductId = Number(db.prepare('SELECT id FROM products ORDER BY id LIMIT 1').get().id);

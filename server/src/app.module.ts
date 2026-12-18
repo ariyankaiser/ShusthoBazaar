@@ -18,7 +18,7 @@ import { AppointmentsController } from './controllers/appointments.controller.js
 import { DigitalPrescriptionsController } from './controllers/digitalPrescriptions.controller.js';
 import { RemindersController } from './controllers/reminders.controller.js';
 import { CampaignsController } from './controllers/campaigns.controller.js';
-import { ReviewsController, ComplaintsController } from './controllers/reviews.controller.js';
+import { ReviewsController, ComplaintsController, DoctorProfilesController } from './controllers/reviews.controller.js';
 import { PharmaciesController } from './controllers/pharmacies.controller.js';
 import { BroadcastsController } from './controllers/broadcasts.controller.js';
 import { DonationsController } from './controllers/donations.controller.js';
@@ -46,6 +46,7 @@ import { MarketingController } from './controllers/marketing.controller.js';
     CampaignsController,
     ReviewsController,
     ComplaintsController,
+    DoctorProfilesController,
     PharmaciesController,
     BroadcastsController,
     DonationsController,

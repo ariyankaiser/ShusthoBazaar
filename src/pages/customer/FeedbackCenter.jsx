@@ -136,7 +136,7 @@ export default function FeedbackCenter() {
         <div className="mb-4"><h2 className="text-2xl font-bold text-slate-900">Rate our doctors</h2><p className="mt-1 text-sm text-slate-600">Ratings are available for verified doctor profiles.</p></div>
         {doctors.length ? <div className="grid gap-5 lg:grid-cols-2">{doctors.map((doctor) => (
           <div key={doctor.id} className="space-y-3">
-            <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="font-bold text-slate-900">{doctor.name}</p><p className="mt-1 text-sm text-slate-600">{doctor.specialty}{doctor.degree ? ` · ${doctor.degree}` : ''}</p></div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="font-bold text-slate-900">{doctor.name}</p><p className="mt-1 text-sm text-slate-600">{doctor.specialty}{doctor.degree ? ` · ${doctor.degree}` : ''} · {doctor.experienceYears} years experience</p></div>
             <ReviewPanel targetType="doctor" targetId={doctor.id} title={`Reviews for ${doctor.name}`} />
           </div>
         ))}</div> : <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No approved doctor profiles are currently available.</p>}

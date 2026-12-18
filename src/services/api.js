@@ -155,6 +155,7 @@ export const api = {
   doctors: {
     list: (params) => request(withQuery('/doctors', params)),
     detail: (id) => request(`/doctors/${encodeURIComponent(id)}`),
+    create: (body) => request('/doctors', json('POST', body)),
     me: () => request('/doctors/me'),
     updateMe: (body) => request('/doctors/me', json('PATCH', body)),
     addAvailability: (body) => request('/doctors/me/availability', json('POST', body)),

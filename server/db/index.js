@@ -104,6 +104,7 @@ export function migrate() {
   addColumnIfMissing('doctors', 'degree', 'TEXT');
   addColumnIfMissing('doctors', 'bio', 'TEXT');
   addColumnIfMissing('doctors', 'reviewed_by', 'INTEGER REFERENCES users(id)');
+  addColumnIfMissing('doctors', 'experience_years', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 export function closeDatabase() {

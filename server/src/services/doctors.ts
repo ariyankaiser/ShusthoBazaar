@@ -32,6 +32,7 @@ function mapDoctor(row: any, slots: any[] = []) {
     email: row.email,
     phone: row.phone || '',
     specialty: row.specialty,
+    experienceYears: row.experience_years || 0,
     degree: row.degree || 'MBBS',
     bmdcRegNo: row.bmdc_reg_no,
     bio: row.bio || '',

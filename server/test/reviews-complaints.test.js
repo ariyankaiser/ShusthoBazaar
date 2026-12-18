@@ -137,6 +137,26 @@ test('approved doctors can be rated once per customer', async () => {
   assert.equal(unknown.status, 404);
 });
 
+test('admin can add a doctor profile and customers can rate it', async () => {
+  const createdDoctor = await request('POST', '/doctors', adminCookie, {
+    fullName: 'Dr. Test Profile', specialty: 'Cardiology', bmdcRegistrationNo: 'TEST-BMDC-2026',
+    experienceYears: 5, consultationFee: 1000,
+  });
+  assert.equal(createdDoctor.status, 201);
+  const doctor = (await createdDoctor.json()).doctor;
+  assert.match(doctor.id, /^d\d+$/);
+
+  const review = await request('POST', '/reviews', customerCookie, {
+    targetType: 'doctor', targetId: doctor.id, rating: 4, comment: 'Clear explanation and professional approach.',
+  });
+  assert.equal(review.status, 201);
+  assert.equal((await review.json()).review.target.id, doctor.id);
+
+  const list = await request('GET', '/doctors');
+  const listed = (await list.json()).doctors.find((item) => item.id === doctor.id);
+  assert.equal(listed.experienceYears, 5);
+});
+
 test('customer complaints remain private and admins can resolve them', async () => {
   const create = await request('POST', '/complaints', customerCookie, {
     subject: 'Delivery arrived late',

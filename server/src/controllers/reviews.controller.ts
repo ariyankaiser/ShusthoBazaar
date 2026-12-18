@@ -4,6 +4,7 @@ import { parseInput } from '../common/validation.js';
 import { AuthenticatedRequest, Public, Roles } from '../security/auth.guards.js';
 import {
   createComplaint,
+  createDoctorProfile,
   createReview,
   deleteReview,
   listAllReviews,
@@ -42,6 +43,14 @@ const complaintSchema = z.object({
 const complaintStatusSchema = z.object({
   status: z.enum(['open', 'in_review', 'resolved', 'rejected']),
   adminResolution: z.string().trim().min(3).max(4000),
+});
+
+const doctorSchema = z.object({
+  fullName: z.string().trim().min(3).max(120),
+  specialty: z.string().trim().min(2).max(120),
+  bmdcRegistrationNo: z.string().trim().min(3).max(80),
+  experienceYears: z.coerce.number().int().min(0).max(70).default(0),
+  consultationFee: z.coerce.number().min(0).max(100000).default(0),
 });
 
 @Controller('reviews')
@@ -111,5 +120,15 @@ export class ComplaintsController {
   @Patch(':id')
   update(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
     return { complaint: updateComplaint(id, request.auth!.id, parseInput(complaintStatusSchema, body)) };
+  }
+}
+
+// GET /doctors stays with DoctorsController; this only adds the admin create route.
+@Controller('doctors')
+export class DoctorProfilesController {
+  @Roles('admin')
+  @Post()
+  create(@Body() body: unknown) {
+    return { doctor: createDoctorProfile(parseInput(doctorSchema, body)) };
   }
 }
