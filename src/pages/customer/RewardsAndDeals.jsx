@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Award,
   Bell,
@@ -7,7 +8,6 @@ import {
   Copy,
   Gift,
   PackagePlus,
-  ShoppingCart,
   Sparkles,
   Tag,
 } from 'lucide-react';
@@ -15,7 +15,8 @@ import { api } from '../../services/api';
 import { useCart } from '../../context/cartState';
 
 export default function RewardsAndDeals() {
-  const { applyCoupon, addBundleToCart, refreshCart, couponCode } = useCart();
+  const { applyCoupon, addToCart, addBundleToCart, refreshCart, couponCode, totalItems } = useCart();
+  const navigate = useNavigate();
 
   const [promos, setPromos] = useState([]);
   const [bundles, setBundles] = useState([]);
@@ -23,6 +24,7 @@ export default function RewardsAndDeals() {
   const [notifications, setNotifications] = useState([]);
   const [loyalty, setLoyalty] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [cartAbandonedAlert, setCartAbandonedAlert] = useState(false);
 
   const [referralInput, setReferralInput] = useState('');
   const [redeemInput, setRedeemInput] = useState('');
@@ -35,8 +37,8 @@ export default function RewardsAndDeals() {
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const loadAll = async () => {
-    setLoading(true);
+  const loadAll = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [promoRes, bundleRes, reminderRes, loyaltyRes, orderRes] = await Promise.all([
         api.marketing.listPromos(),
@@ -55,13 +57,38 @@ export default function RewardsAndDeals() {
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadAll();
   }, []);
+
+  useEffect(() => {
+    if (totalItems === 0) {
+      localStorage.removeItem('sb_cart_abandoned_since');
+      setCartAbandonedAlert(false);
+      return;
+    }
+
+    let since = Number(localStorage.getItem('sb_cart_abandoned_since'));
+    if (!since) {
+      since = Date.now();
+      localStorage.setItem('sb_cart_abandoned_since', String(since));
+    }
+
+    const remaining = 5000 - (Date.now() - since);
+    if (remaining <= 0) {
+      setCartAbandonedAlert(true);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCartAbandonedAlert(true);
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [totalItems]);
 
   const flash = (msg, isError = false) => {
     if (isError) {
@@ -114,16 +141,40 @@ export default function RewardsAndDeals() {
     }
   };
 
+  const selectedOrder = orders.find((o) => String(o.id) === String(selectedOrderId));
+
   const handleScheduleRefill = async (e) => {
     e.preventDefault();
     try {
       const numericOrderId = Number(String(selectedOrderId).replace(/\D/g, ''));
+      const days = Number(intervalDays);
+
+      if (selectedProductId === 'ALL') {
+        const items = selectedOrder?.items || [];
+        if (items.length === 0) {
+          flash('No medicines found in this order.', true);
+          return;
+        }
+        await Promise.all(
+          items.map((item) =>
+            api.marketing.scheduleRefill({
+              orderId: numericOrderId,
+              productId: Number(String(item.productId || item.id).replace(/\D/g, '')),
+              intervalDays: days,
+            })
+          )
+        );
+        await loadAll({ silent: true });
+        flash(`Scheduled refill reminders for all ${items.length} medicines in this order.`);
+        return;
+      }
+
       await api.marketing.scheduleRefill({
         orderId: numericOrderId,
         productId: Number(selectedProductId),
-        intervalDays: Number(intervalDays),
+        intervalDays: days,
       });
-      await loadAll();
+      await loadAll({ silent: true });
       flash('Medicine refill reminder scheduled.');
     } catch (err) {
       flash(err.message, true);
@@ -133,34 +184,86 @@ export default function RewardsAndDeals() {
   const handleRefillAction = async (id, action) => {
     try {
       await api.marketing.updateRefill(id, { action, snoozeDays: 7 });
-      await loadAll();
+      await loadAll({ silent: true });
       flash(action === 'complete' ? 'Refill cycle reset for next month.' : `Reminder ${action}d.`);
     } catch (err) {
       flash(err.message, true);
     }
   };
 
-  const selectedOrder = orders.find((o) => String(o.id) === String(selectedOrderId));
+  const visibleAlerts = [
+    ...(cartAbandonedAlert && totalItems > 0
+      ? [
+          {
+            id: 'live-abandoned-cart',
+            reminder_type: 'abandoned_cart',
+            subject: 'You left medicines in your ShusthoBazaar cart',
+            message: `Hi there, you still have ${totalItems} item(s) waiting in your cart. Complete checkout before stock runs out.`,
+            sent_at: new Date().toISOString(),
+          },
+        ]
+      : []),
+    ...notifications.filter((n) => n.reminder_type !== 'abandoned_cart'),
+  ];
+
+  const handleAlertCardClick = async (n) => {
+    if (n.reminder_type === 'abandoned_cart') {
+      navigate('/cart');
+      return;
+    }
+
+    const linkedRefill =
+      refills.find((r) => Number(r.id) === Number(n.reference_id)) || refills[0];
+
+    const medName =
+      linkedRefill?.product_name ||
+      (n.subject ? n.subject.replace(/^Time to refill\s+/i, '').trim() : '');
+
+    try {
+      const prodRes = await api.products.list(medName ? { search: medName } : {});
+      const list = prodRes.products || prodRes.items || [];
+      const match =
+        list.find(
+          (p) =>
+            linkedRefill?.product_id != null &&
+            String(p.id).replace(/\D/g, '') === String(linkedRefill.product_id)
+        ) || list[0];
+
+      if (match) {
+        await addToCart(match, 1);
+      } else if (linkedRefill?.product_id != null) {
+        await api.cart.add({
+          productId: `prod-${linkedRefill.product_id}`,
+          quantity: 1,
+        });
+        await refreshCart();
+      }
+    } catch {
+      // still navigate to cart
+    }
+
+    navigate('/cart');
+  };
 
   if (loading) {
-      return (
-        <div className="max-w-7xl mx-auto px-4 py-8 min-h-[65vh] space-y-8" role="status" aria-label="Loading rewards">
-          <div className="space-y-2">
-            <div className="h-8 w-72 rounded bg-slate-200 animate-pulse" />
-            <div className="h-4 w-96 max-w-full rounded bg-slate-100 animate-pulse" />
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-44 rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
-                <div className="h-4 w-1/3 rounded bg-slate-200 animate-pulse" />
-                <div className="h-8 w-1/2 rounded bg-slate-200 animate-pulse" />
-                <div className="h-10 rounded-lg bg-slate-100 animate-pulse" />
-              </div>
-            ))}
-          </div>
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-8 min-h-[65vh] space-y-8" role="status" aria-label="Loading rewards">
+        <div className="space-y-2">
+          <div className="h-8 w-72 rounded bg-slate-200 animate-pulse" />
+          <div className="h-4 w-96 max-w-full rounded bg-slate-100 animate-pulse" />
         </div>
-      );
-    }
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="h-44 rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
+              <div className="h-4 w-1/3 rounded bg-slate-200 animate-pulse" />
+              <div className="h-8 w-1/2 rounded bg-slate-200 animate-pulse" />
+              <div className="h-10 rounded-lg bg-slate-100 animate-pulse" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
@@ -264,7 +367,7 @@ export default function RewardsAndDeals() {
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-3">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Recent Points Ledger</h2>
           {loyalty?.transactions?.length ? (
-            <ul className="space-y-2 max-h-40 overflow-y-auto text-xs">
+            <ul className="space-y-2 max-h-40 overflow-y-auto pr-3 text-xs">
               {loyalty.transactions.map((tx) => (
                 <li key={tx.id} className="flex items-center justify-between border-b border-slate-100 pb-1.5">
                   <span className="text-slate-700 truncate pr-2">{tx.description}</span>
@@ -332,50 +435,50 @@ export default function RewardsAndDeals() {
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-teal-700" /> Care & Wellness Bundles
             </h2>
-           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-           {bundles.map((b) => (
-             <div key={b.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-3">
-               <div>
-                 <div className="flex items-start justify-between gap-2">
-                   <div>
-                     <h3 className="font-bold text-slate-900">{b.name || b.title}</h3>
-                     {b.seller_name && <p className="text-[11px] text-slate-500">{b.seller_name}</p>}
-                   </div>
-                   {b.savings > 0 && (
-                     <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                       Save ৳{b.savings}
-                     </span>
-                   )}
-                 </div>
-                 {b.description && <p className="text-xs text-slate-600 mt-1">{b.description}</p>}
-                 <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-700">
-                   {(b.items || []).map((it) => (
-                     <li key={it.product_id} className="flex justify-between">
-                       <span>{it.name} × {it.quantity}</span>
-                       <span className="text-slate-500">৳{it.price * it.quantity}</span>
-                     </li>
-                   ))}
-                 </ul>
-               </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {bundles.map((b) => (
+                <div key={b.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-3">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-slate-900">{b.name || b.title}</h3>
+                        {b.seller_name && <p className="text-[11px] text-slate-500">{b.seller_name}</p>}
+                      </div>
+                      {b.savings > 0 && (
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                          Save ৳{b.savings}
+                        </span>
+                      )}
+                    </div>
+                    {b.description && <p className="text-xs text-slate-600 mt-1">{b.description}</p>}
+                    <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-700">
+                      {(b.items || []).map((it) => (
+                        <li key={it.product_id} className="flex justify-between">
+                          <span>{it.name} × {it.quantity}</span>
+                          <span className="text-slate-500">৳{it.price * it.quantity}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
 
-               <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-3">
-                 <div className="flex items-baseline gap-2">
-                   {b.savings > 0 && (
-                     <span className="text-xs text-slate-400 line-through">৳{b.originalTotal}</span>
-                   )}
-                   <span className="text-lg font-extrabold text-teal-800">৳{b.bundlePrice}</span>
-                 </div>
-                 <button
-                   type="button"
-                   onClick={() => handleAddBundle(b)}
-                   className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-                 >
-                   <PackagePlus className="w-4 h-4" /> Add Bundle to Cart
-                 </button>
-               </div>
-             </div>
-           ))}
-         </div> 
+                  <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-3">
+                    <div className="flex items-baseline gap-2">
+                      {b.savings > 0 && (
+                        <span className="text-xs text-slate-400 line-through">৳{b.originalTotal}</span>
+                      )}
+                      <span className="text-lg font-extrabold text-teal-800">৳{b.bundlePrice}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleAddBundle(b)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                    >
+                      <PackagePlus className="w-4 h-4" /> Add Bundle to Cart
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>
@@ -416,6 +519,11 @@ export default function RewardsAndDeals() {
                 disabled={!selectedOrder}
               >
                 <option value="">Select medicine…</option>
+                {(selectedOrder?.items?.length || 0) > 1 && (
+                  <option value="ALL">
+                    All medicines in this order ({selectedOrder.items.length} items)
+                  </option>
+                )}
                 {(selectedOrder?.items || []).map((item) => (
                   <option key={item.productId || item.id} value={String(item.productId || item.id).replace(/\D/g, '')}>
                     {item.name}
@@ -486,23 +594,37 @@ export default function RewardsAndDeals() {
           <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
             <Bell className="w-5 h-5 text-teal-700" /> Cart & Refill Alerts
           </h2>
-          {notifications.length === 0 ? (
+          {visibleAlerts.length === 0 ? (
             <p className="text-sm text-slate-500">
-              No reminder alerts yet. When a medicine refill is due or a cart is left unfinished, alerts appear here.
+              No reminder alerts yet. When a medicine refill is due or a cart is left unfinished for 15 seconds, alerts appear here.
             </p>
           ) : (
-            <ul className="space-y-3 max-h-80 overflow-y-auto">
-              {notifications.map((n) => (
-                <li key={n.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900">{n.subject}</span>
-                    <span className="text-[10px] text-slate-400">
-                      {new Date(n.sent_at).toLocaleString()}
-                    </span>
-                  </div>
-                  <p className="text-slate-600">{n.message}</p>
-                </li>
-              ))}
+            <ul className="space-y-3 max-h-80 overflow-y-auto pr-2">
+              {visibleAlerts.map((n) => {
+                const isCartAlert = n.reminder_type === 'abandoned_cart';
+                return (
+                  <li key={n.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleAlertCardClick(n)}
+                      className="w-full text-left rounded-xl border border-slate-200 bg-slate-50 hover:border-teal-500 hover:bg-teal-50/40 transition-colors p-3.5 text-xs space-y-1 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">{n.subject}</span>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {new Date(n.sent_at).toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="text-slate-600">{n.message}</p>
+                      <p className="text-[11px] font-semibold text-teal-700 pt-1">
+                        {isCartAlert
+                          ? 'Click to return to your cart →'
+                          : 'Click to add medicine & go to cart →'}
+                      </p>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

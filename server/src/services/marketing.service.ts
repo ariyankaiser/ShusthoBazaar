@@ -478,6 +478,39 @@ export function deleteBundle(user: { id: number; role: string }, bundleId: numbe
 // FEATURE 17: Abandoned-Cart & Refill Reminders
 // ============================================================================
 export function getCustomerReminders(userId: number) {
+  // Auto-complete any due/reminded refill if the user has ordered that medicine since it became due
+  const dueOrReminded = db.prepare(`
+    SELECT id, product_id, interval_days, next_refill_at, last_notified_at
+    FROM refill_reminders
+    WHERE user_id = ? AND status IN ('active', 'reminded')
+  `).all(userId) as Array<any>;
+
+  for (const r of dueOrReminded) {
+    if (!r.last_notified_at) continue;
+    const recentOrder = db.prepare(`
+      SELECT o.id FROM orders o
+      JOIN order_items oi ON oi.order_id = o.id
+      WHERE o.customer_id = ?
+        AND oi.product_id = ?
+        AND unixepoch(o.placed_at) > unixepoch(?)
+      LIMIT 1
+    `).get(userId, r.product_id, r.last_notified_at);
+
+    if (recentOrder) {
+      const nextDate = new Date(Date.now() + r.interval_days * 24 * 60 * 60 * 1000).toISOString();
+      db.prepare(`
+        UPDATE refill_reminders
+        SET status = 'active', next_refill_at = ?, last_notified_at = NULL
+        WHERE id = ?
+      `).run(nextDate, r.id);
+
+      db.prepare(`
+        DELETE FROM notification_logs
+        WHERE user_id = ? AND reminder_type = 'refill_due' AND reference_id = ?
+      `).run(userId, r.id);
+    }
+  }
+
   const refills = db.prepare(`
     SELECT rr.id, rr.order_id, rr.product_id, rr.interval_days, rr.next_refill_at,
            rr.status, rr.last_notified_at, p.name AS product_name, p.price,
@@ -535,13 +568,18 @@ export function updateRefillReminderStatus(userId: number, reminderId: number, a
   if (!reminder) throw new AppError(404, 'Refill reminder not found.');
 
   if (action === 'snooze') {
-    const nextDate = new Date(Date.now() + Math.max(1, snoozeDays) * 24 * 60 * 60 * 1000).toISOString();
-    db.prepare("UPDATE refill_reminders SET next_refill_at = ?, status = 'active' WHERE id = ?").run(nextDate, reminderId);
+    const currentNext = new Date(reminder.next_refill_at).getTime();
+    const baseTime = Number.isFinite(currentNext) && currentNext > Date.now() ? currentNext : Date.now();
+    const nextDate = new Date(baseTime + Math.max(1, snoozeDays) * 24 * 60 * 60 * 1000).toISOString();
+    db.prepare("UPDATE refill_reminders SET next_refill_at = ?, status = 'active', last_notified_at = NULL WHERE id = ?").run(nextDate, reminderId);
+    db.prepare("DELETE FROM notification_logs WHERE user_id = ? AND reminder_type = 'refill_due' AND reference_id = ?").run(userId, reminderId);
   } else if (action === 'complete') {
     const nextDate = new Date(Date.now() + reminder.interval_days * 24 * 60 * 60 * 1000).toISOString();
-    db.prepare("UPDATE refill_reminders SET next_refill_at = ?, status = 'active' WHERE id = ?").run(nextDate, reminderId);
+    db.prepare("UPDATE refill_reminders SET next_refill_at = ?, status = 'active', last_notified_at = NULL WHERE id = ?").run(nextDate, reminderId);
+    db.prepare("DELETE FROM notification_logs WHERE user_id = ? AND reminder_type = 'refill_due' AND reference_id = ?").run(userId, reminderId);
   } else {
     db.prepare("UPDATE refill_reminders SET status = 'dismissed' WHERE id = ?").run(reminderId);
+    db.prepare("DELETE FROM notification_logs WHERE user_id = ? AND reminder_type = 'refill_due' AND reference_id = ?").run(userId, reminderId);
   }
   return db.prepare('SELECT * FROM refill_reminders WHERE id = ?').get(reminderId);
 }
