@@ -1,8 +1,8 @@
-
-import { useState } from "react";
-import { Outlet, Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Outlet, Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useCart } from "../context/cartState";
 import {
+  Bell,
   MapPin,
   Search,
   ShoppingBag,
@@ -11,16 +11,145 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "../context/authState";
+import { api } from "../services/api";
 
 export default function CustomerLayout() {
-  const { totalItems, subtotal } = useCart();
+  const { totalItems, subtotal, addToCart } = useCart();
   const { user, logout, error: authError } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const bellRef = useRef(null);
+
   const [search, setSearch] = useState("");
+  const [bellOpen, setBellOpen] = useState(false);
+  const [alerts, setAlerts] = useState([]);
+  const [refills, setRefills] = useState([]);
+  const [cartAbandonedAlert, setCartAbandonedAlert] = useState(false);
 
   const submitSearch = (event) => {
     event.preventDefault();
     navigate(`/products?search=${encodeURIComponent(search.trim())}`);
+  };
+
+  // Close notification dropdown on route change
+  useEffect(() => {
+    setBellOpen(false);
+  }, [location.pathname]);
+
+  // Close notification dropdown when clicking outside
+  useEffect(() => {
+    if (!bellOpen) return;
+    const handleClickOutside = (event) => {
+      if (bellRef.current && !bellRef.current.contains(event.target)) {
+        setBellOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [bellOpen]);
+
+  useEffect(() => {
+    if (user?.role !== "customer") {
+      setAlerts([]);
+      setRefills([]);
+      return;
+    }
+    let cancelled = false;
+    api.marketing
+      .getReminders()
+      .then((res) => {
+        if (!cancelled) {
+          setRefills(res.refills || []);
+          setAlerts(
+            (res.notifications || []).filter(
+              (n) => n.reminder_type !== "abandoned_cart"
+            )
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role, totalItems]);
+
+useEffect(() => {
+    if (user?.role !== "customer" || totalItems === 0) {
+      localStorage.removeItem("sb_cart_abandoned_since");
+      setCartAbandonedAlert(false);
+      return;
+    }
+
+    let since = Number(localStorage.getItem("sb_cart_abandoned_since"));
+    if (!since) {
+      since = Date.now();
+      localStorage.setItem("sb_cart_abandoned_since", String(since));
+    }
+
+    const remaining = 5000 - (Date.now() - since);
+    if (remaining <= 0) {
+      setCartAbandonedAlert(true);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCartAbandonedAlert(true);
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [user?.role, totalItems]);
+  
+  const combinedAlerts = [
+    ...(cartAbandonedAlert && totalItems > 0
+      ? [
+          {
+            id: "live-abandoned-cart",
+            reminder_type: "abandoned_cart",
+            subject: "You left medicines in your ShusthoBazaar cart",
+            message: `You still have ${totalItems} item(s) waiting in your cart. Complete checkout before stock runs out.`,
+            sent_at: new Date().toISOString(),
+          },
+        ]
+      : []),
+    ...alerts,
+  ];
+
+  const handleAlertClick = async (n) => {
+    setBellOpen(false);
+    if (n.reminder_type === "abandoned_cart") {
+      navigate("/cart");
+      return;
+    }
+
+    const linkedRefill =
+      refills.find((r) => Number(r.id) === Number(n.reference_id)) || refills[0];
+
+    const medName =
+      linkedRefill?.product_name ||
+      (n.subject ? n.subject.replace(/^Time to refill\s+/i, "").trim() : "");
+
+    try {
+      const prodRes = await api.products.list(medName ? { search: medName } : {});
+      const list = prodRes.products || prodRes.items || [];
+      const match =
+        list.find(
+          (p) =>
+            linkedRefill?.product_id != null &&
+            String(p.id).replace(/\D/g, "") === String(linkedRefill.product_id)
+        ) || list[0];
+
+      if (match) {
+        await addToCart(match, 1);
+      } else if (linkedRefill?.product_id != null) {
+        await api.cart.add({
+          productId: `prod-${linkedRefill.product_id}`,
+          quantity: 1,
+        });
+      }
+    } catch {
+      // still navigate to cart
+    }
+
+    navigate("/cart");
   };
 
   const navLinkClass = ({ isActive }) =>
@@ -120,8 +249,70 @@ export default function CustomerLayout() {
             </div>
           </form>
 
-          {/* Actions: Cart & Profile */}
+          {/* Actions: Alerts Bell, Cart & Profile */}
           <div className="flex items-center gap-4 shrink-0">
+            {user?.role === "customer" && (
+              <div className="relative" ref={bellRef}>
+                <button
+                  type="button"
+                  onClick={() => setBellOpen((prev) => !prev)}
+                  className="relative p-2 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Cart & Refill Alerts"
+                  aria-label="Cart and refill alerts"
+                >
+                  <Bell className="w-6 h-6 text-slate-700" />
+                  {combinedAlerts.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-rose-600 text-white font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center text-[10px]">
+                      {combinedAlerts.length}
+                    </span>
+                  )}
+                </button>
+
+                {bellOpen && (
+                  <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white shadow-lg p-3 z-50 space-y-2">
+                    <div className="flex items-center justify-between px-1 pb-1 border-b border-slate-100">
+                      <span className="text-xs font-bold text-slate-900">
+                        Cart &amp; Refill Alerts ({combinedAlerts.length})
+                      </span>
+                      <Link
+                        to="/rewards"
+                        onClick={() => setBellOpen(false)}
+                        className="text-[11px] font-semibold text-teal-700 hover:underline"
+                      >
+                        Manage
+                      </Link>
+                    </div>
+
+                    {combinedAlerts.length === 0 ? (
+                      <p className="text-xs text-slate-500 py-3 px-1">
+                        No active alerts. Leave an item in your cart for 15s or schedule a refill.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2 max-h-72 overflow-y-auto">
+                        {combinedAlerts.map((n) => (
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleAlertClick(n)}
+                              className="w-full text-left rounded-xl border border-slate-100 bg-slate-50 hover:border-teal-500 hover:bg-teal-50/40 p-2.5 text-xs space-y-1 transition-colors cursor-pointer"
+                            >
+                              <p className="font-bold text-slate-900">{n.subject}</p>
+                              <p className="text-slate-600 line-clamp-2">{n.message}</p>
+                              <p className="text-[11px] font-semibold text-teal-700">
+                                {n.reminder_type === "abandoned_cart"
+                                  ? "Open cart →"
+                                  : "Add medicine & go to cart →"}
+                              </p>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <Link
               to="/cart"
               className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-100 transition-colors"
